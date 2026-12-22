@@ -4,6 +4,7 @@ import { usePcs, pcNombre, tecnico } from "../pcs/pcs";
 import { useAhora, duracion } from "../common/tiempo";
 import Transicion from "../registros/Transicion";
 import IngresarPanel from "../ingresar/IngresarPanel";
+import IngresoGrupo from "../ingresar/IngresoGrupo";
 import { mover } from "./mover";
 
 // Posición inicial en % (cuadrícula de 7 columnas) hasta que se arme el plano real.
@@ -16,6 +17,7 @@ export default function Cabinas({ data, user, s, showToast }) {
   const [borrador, setBorrador] = useState(null); // distinto de null mientras se edita
   const [sel, setSel] = useState(null);
   const [libre, setLibre] = useState(0);
+  const [grupo, setGrupo] = useState(false);
   const area = useRef(null);
   const arrastre = useRef(0);
   useEffect(() => data.fs.watchPlano(setPlano, () => showToast("No se pudo leer el plano", true)), [data.fs]);
@@ -39,6 +41,7 @@ export default function Cabinas({ data, user, s, showToast }) {
     <div style={s.card}>
       <div style={s.row}>
         <div><b>Plano del local</b><div style={s.muted}>{borrador ? "Arrastra cada PC a su lugar real." : "Arrastra un cliente a otra PC o al panel «State»."}</div></div>
+        {!borrador && <button style={s.btn()} onClick={() => setGrupo(true)}>+ Ingreso múltiple</button>}
         {user.isAdmin && (borrador
           ? <div style={{ display: "flex", gap: 6 }}><button style={s.btn("secondary")} onClick={() => setBorrador(null)}>Cancelar</button><button style={s.btn()} onClick={guardar}>Guardar plano</button></div>
           : <button style={s.btn("secondary")} onClick={() => setBorrador((pcs || []).map((p) => pos(p.id)))}>Editar plano</button>)}
@@ -64,6 +67,7 @@ export default function Cabinas({ data, user, s, showToast }) {
           })}
         </div>
       </div>
+      {grupo && <IngresoGrupo data={data} user={user} s={s} showToast={showToast} onClose={() => setGrupo(false)} />}
       {actual && <Transicion e={actual} data={data} user={user} s={s} showToast={showToast} onClose={() => setSel(null)} />}
       {libre > 0 && <Modal s={s} title="Registrar ingreso" onClose={() => setLibre(0)}><IngresarPanel data={data} user={user} s={s} showToast={showToast} pcInicial={libre} onClose={() => setLibre(0)} /></Modal>}
     </div>

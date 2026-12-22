@@ -129,6 +129,26 @@ export const FS = (localId) => {
         return { n };
       });
     },
+    // Todo o nada: la misma transacción da a todos la misma hora del servidor.
+    async registrarGrupo(items, user) {
+      await authReady;
+      const dia = dayKeyOf(Date.now()), dref = diaRef(dia);
+      const refs = items.map(() => doc(ingresosCol()));
+      return runTransaction(db, async (tx) => {
+        const previos = (await tx.get(dref)).data()?.porCliente || {};
+        const pendientes = [];
+        for (let i = 0; i < items.length; i++) pendientes.push(await revisar(tx, { pc: items[i].pc, clienteId: items[i].cliente.id, id: refs[i].id }));
+        const porCliente = {};
+        items.forEach(({ cliente, pc, comentario }, i) => {
+          porCliente[cliente.id] = (porCliente[cliente.id] || 0) + 1;
+          pendientes[i](user);
+          tx.set(refs[i], { ...copiaParaIngreso(cliente), pc, comentario: String(comentario || "").trim().slice(0, 500),
+            ts: serverTimestamp(), dia, n: cliente.id === "anonimo" ? 1 : (previos[cliente.id] || 0) + 1, usuario: user.name, userId: user.userId });
+        });
+        Object.keys(porCliente).forEach((k) => { porCliente[k] = increment(porCliente[k]); });
+        tx.set(dref, { dia, total: increment(items.length), porCliente }, { merge: true });
+      });
+    },
     async transicion(id, pc, user, desplazadoId) {
       await authReady;
       const iref = ingresoRef(id);

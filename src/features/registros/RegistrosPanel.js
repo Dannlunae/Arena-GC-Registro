@@ -1,3 +1,4 @@
+import IngresoGrupo from "../ingresar/IngresoGrupo";
 import { useState, useEffect, useMemo } from "react";
 import { Modal } from "../common/Common";
 import Transicion from "./Transicion";
@@ -11,6 +12,7 @@ import { useAhora, duracion } from "../common/tiempo";
 
 export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
   const [nuevo, setNuevo] = useState(false);
+  const [grupo, setGrupo] = useState(false);
   const { fs, hoy, ingresosHoy, resumenHoy } = data;
   const [dia, setDia] = useState(hoy);
   const [dniQ, setDniQ] = useState("");
@@ -71,7 +73,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
       <div style={s.card}>
         <div style={{ ...s.row, marginBottom: 12 }}>
           <div><div style={{ fontSize: 18, fontWeight: 600 }}>Historial de ingresos</div><div style={s.muted}>Consulta cuándo ingresó cada cliente y los detalles de su visita.</div></div>
-          <button style={s.btn()} onClick={() => setNuevo(true)}>+ Registrar ingreso</button>
+          <div style={{ display: "flex", gap: 8 }}><button style={s.btn("secondary")} onClick={() => setGrupo(true)}>+ Ingreso múltiple</button><button style={s.btn()} onClick={() => setNuevo(true)}>+ Registrar ingreso</button></div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input style={{ ...s.input, flex: "1 1 160px" }} placeholder="Buscar por DNI o documento…" maxLength={12} value={dniQ} onChange={(e) => setDniQ(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
@@ -122,6 +124,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
         </table>
         {!filas.length && !loading && <div style={s.muted}>Sin registros.</div>}
       </div>
+      {grupo && <IngresoGrupo data={data} user={user} s={s} showToast={showToast} onClose={() => setGrupo(false)} />}
       {nuevo && <Modal s={s} title="Registrar ingreso" onClose={() => setNuevo(false)}><IngresarPanel data={data} user={user} s={s} showToast={showToast} onNuevo={onNuevo} onClose={() => setNuevo(false)} /></Modal>}
       {mover && <Transicion e={mover} data={data} user={user} s={s} showToast={showToast} onClose={() => setMover(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === mover.id ? { ...x, ...c } : x)))} />}
       {edit && <EditarIngreso e={edit} data={data} user={user} s={s} showToast={showToast} onClose={() => setEdit(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === edit.id ? { ...x, ...c } : x)))} />}
