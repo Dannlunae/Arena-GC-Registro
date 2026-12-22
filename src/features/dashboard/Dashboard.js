@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import Cabinas from "./Cabinas";
 
-export default function Dashboard({ data, s, isMobile }) {
+export default function Dashboard({ data, user, s, showToast, isMobile }) {
   const { fs, hoy, clientes, categorias, ingresosHoy, resumenHoy } = data;
   const [dias, setDias] = useState([]);
   const [error, setError] = useState(false);
@@ -38,6 +39,8 @@ export default function Dashboard({ data, s, isMobile }) {
           <div key={t} style={card}>{titulo(t)}<div style={{ fontSize: 28, fontWeight: 700 }}>{v}</div></div>
         ))}
       </div>
+      {ingresosHoy.some((e) => e.clienteId === "anonimo") && <div style={{ ...s.card, background: "#fffbeb" }}>Hay {ingresosHoy.filter((e) => e.clienteId === "anonimo").length} ingreso(s) anónimo(s) de hoy por completar en Ingresos.</div>}
+      <Cabinas data={data} user={user} s={s} showToast={showToast} />
       <div style={grid("3fr 2fr")}>
         <div style={card}>{titulo("Ingresos por día")}
           {chart(<polyline fill="none" stroke="#171717" strokeWidth="2.5" points={serie.map((d, i) => `${x(i)},${y(d.n)}`).join(" ")} />)}

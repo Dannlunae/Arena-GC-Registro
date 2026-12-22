@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { exportarExcel, exportarPdf } from "../../services/reportes";
 import { Modal } from "../common/Common";
 import { COMPONENTES, ESTADOS, usePcs, pcNombre, fallas, tecnico } from "./pcs";
 
-const COLOR = { "Óptimo": "#047857", "Con falla": "#b91c1c", "Por revisar": "#b45309", Inhabilitada: "#475569" };
+const COLOR = { "Óptimo": "#047857", "Con falla": "#b91c1c", "Por revisar": "#b45309", Inhabilitada: "#475569", Inhabilitado: "#475569" };
 const fecha = (d) => (d ? d.split("-").reverse().join("/") : "Sin revisión");
 
 export default function PcsPanel({ data, s, showToast }) {
@@ -21,6 +22,12 @@ export default function PcsPanel({ data, s, showToast }) {
   const resumen = [["Habilitadas", pcs.filter((p) => p.habilitada).length, "Óptimo"], ["Con fallas", pcs.filter((p) => tecnico(p) === "Con falla").length, "Con falla"],
     ["Por revisar", pcs.filter((p) => tecnico(p) === "Por revisar").length, "Por revisar"], ["Inhabilitadas", pcs.filter((p) => !p.habilitada).length, "Inhabilitada"]];
 
+  const reporte = (tipo) => {
+    const cols = ["PC", "Disponibilidad", "Estado técnico", ...COMPONENTES, "Nota", "Última revisión"];
+    const rows = filas.map((p) => [pcNombre(p.id), p.habilitada ? "Habilitada" : "Inhabilitada", tecnico(p), ...COMPONENTES.map((c) => (p.habilitada ? p.comps[c] || "Óptimo" : "Inhabilitado")), p.nota, fecha(p.revision)]);
+    (tipo === "pdf" ? exportarPdf("estado-pc", "Estado de las PC", cols, rows) : exportarExcel("estado-pc", cols, rows)).catch(() => showToast("No se pudo exportar", true));
+  };
+
   const guardar = async () => {
     setBusy(true);
     try { await data.fs.guardarPc({ ...f, nota: f.nota.trim(), revision: data.hoy }); showToast("Cambios guardados"); setF(null); }
@@ -33,6 +40,7 @@ export default function PcsPanel({ data, s, showToast }) {
       <div style={s.card}>
         <div style={{ fontSize: 22, fontWeight: 700 }}>Estado de las PC</div>
         <div style={s.muted}>Supervisa disponibilidad, periféricos y fallas de las 33 estaciones.</div>
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}><button style={s.btn("secondary")} onClick={() => reporte("xlsx")}>Excel</button><button style={s.btn("secondary")} onClick={() => reporte("pdf")}>PDF</button></div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10, margin: "14px 0" }}>
           {resumen.map(([t, n, c]) => <div key={t} style={{ border: s.line, borderRadius: 8, padding: 12 }}><div style={s.muted}>{t}</div><div style={{ fontSize: 22, fontWeight: 700, color: COLOR[c] }}>{n}</div></div>)}
         </div>
@@ -65,7 +73,7 @@ export default function PcsPanel({ data, s, showToast }) {
           {COMPONENTES.map((c) => (
             <div key={c} style={{ ...s.row, padding: "6px 0", borderBottom: s.line }}>
               <span>{c}</span>
-              <select style={{ ...s.input, width: 150 }} value={f.comps[c] || "Óptimo"} onChange={(e) => setF({ ...f, comps: { ...f.comps, [c]: e.target.value } })}>{ESTADOS.map((x) => <option key={x}>{x}</option>)}</select>
+              <select style={{ ...s.input, width: 150 }} disabled={!f.habilitada} value={f.habilitada ? f.comps[c] || "Óptimo" : "Inhabilitado"} onChange={(e) => setF({ ...f, comps: { ...f.comps, [c]: e.target.value } })}>{(f.habilitada ? ESTADOS : ["Inhabilitado"]).map((x) => <option key={x}>{x}</option>)}</select>
             </div>
           ))}
           <div style={{ fontWeight: 600, margin: "12px 0 6px" }}>Nota técnica</div>

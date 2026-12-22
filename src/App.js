@@ -8,6 +8,9 @@ import CategoriasManager from "./features/categorias/CategoriasManager";
 import RegistrosPanel from "./features/registros/RegistrosPanel";
 import Dashboard from "./features/dashboard/Dashboard";
 import PcsPanel from "./features/pcs/PcsPanel";
+import Aire from "./features/dashboard/Aire";
+import Menu from "./features/common/Menu";
+import { Reloj } from "./features/common/Marca";
 import StaffManager from "./features/staff/StaffManager";
 
 class ErrorBoundary extends Component {
@@ -37,7 +40,7 @@ function Main() {
   const s = makeStyles(isMobile);
   const [user, setUser] = useState(loadUser);
   const [tab, setTab] = useState("dashboard");
-  const [open, setOpen] = useState(() => window.innerWidth >= 768); // menú lateral
+  const [open, setOpen] = useState(false); // menú desplegable
   const [toast, setToast] = useState(null);
   const [nuevoPre, setNuevoPre] = useState(null);
   const [ver, setVer] = useState(null);
@@ -53,25 +56,22 @@ function Main() {
 
   if (!user) return <LoginScreen onLogin={login} s={s} isMobile={isMobile} />;
 
-  const nav = [["dashboard", "Dashboard"], ["clientes", "Clientes"], ["registros", "Registro"], ["pcs", "PCs"], ["categorias", "Categorías"], ...(user.isAdmin ? [["personal", "Personal"]] : [])];
+  const nav = [["dashboard", "Dashboard", "Resumen del día"], ["registros", "Ingresos", "Registro e historial de clientes"], ["clientes", "Clientes", "Datos de los clientes"], ["pcs", "PC", "Estado y mantenimiento de 33 equipos"], ["categorias", "Categorías", "Grupos de clientes"], ...(user.isAdmin ? [["personal", "Personal", "Usuarios y accesos"]] : [])];
+  const actual = nav.find((n) => n[0] === tab) || nav[0];
   const props = { data, user, s, isMobile, showToast, onVer: setVer };
 
   return (
     <div style={s.app}>
-      <div style={s.sidebar(open)}>
-        <div style={{ padding: 10 }}><button onClick={() => setOpen(!open)} aria-label="Menú" style={{ ...s.btn("secondary"), fontSize: 18 }}>☰</button></div>
-        {nav.map(([id, label]) => (
-          <button key={id} style={s.navBtn(tab === id)} onClick={() => { setTab(id); if (isMobile) setOpen(false); }}>{label}</button>
-        ))}
-        <div style={{ ...s.muted, padding: "12px 16px" }}>Panel de trabajo</div>
-      </div>
-      <div style={s.content}>
-        <div style={{ ...s.row, marginBottom: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            {!open && <button onClick={() => setOpen(!open)} aria-label="Menú" style={{ ...s.btn("secondary"), fontSize: 18 }}>☰</button>}
-            <div style={{ fontWeight: 700, fontSize: 20 }}>{tab === "registros" ? "Registro / Ingresos" : (nav.find((n) => n[0] === tab) || [])[1]}</div>
+      {open && <Menu nav={nav} tab={tab} onClose={() => setOpen(false)} onTab={(id) => { setTab(id); setOpen(false); }} />}
+      <div style={{ ...s.content, paddingBottom: 90 }}>
+        <div style={{ ...s.card, ...s.row }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button onClick={() => setOpen(true)} aria-label="Menú" style={{ ...s.btn("secondary"), fontSize: 18 }}>☰</button>
+            <div><div style={{ fontWeight: 700 }}>Control de visitas</div><div style={s.muted}>{actual[2]}</div></div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <Reloj pequeno />
+            <span style={s.tag("#eef2ff", "#4338ca")}>{actual[1]}</span>
             <span style={s.muted}>{user.name}</span>
             <button onClick={salir} style={s.btn("secondary")}>Salir</button>
           </div>
@@ -84,6 +84,7 @@ function Main() {
         {tab === "categorias" && <CategoriasManager {...props} />}
         {tab === "personal" && user.isAdmin && <StaffManager {...props} />}
       </div>
+      <Aire data={data} user={user} s={s} showToast={showToast} />
       {ver && <PhotoViewer s={s} localId={data.localId} c={ver} onClose={() => setVer(null)} />}
       {toast && (
         <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 20, zIndex: 3000, background: toast.bad ? "#fef2f2" : "#111827", color: toast.bad ? "#b91c1c" : "#ffffff", border: `1px solid ${toast.bad ? "#fecaca" : "#111827"}`, padding: "12px 18px", borderRadius: 10, fontWeight: 600, fontSize: 14, maxWidth: "92%", textAlign: "center", boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>{toast.msg}</div>

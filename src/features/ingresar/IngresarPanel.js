@@ -4,13 +4,13 @@ import { norm, porNombre, limaStamp } from "../../services/normalizers";
 
 const ANONIMO = { id: "anonimo", nombres: "Anónimo", apellidos: "" };
 
-export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClose }) {
-  const { clientes, categorias, resumenHoy, ingresosHoy, fs, loaded } = data;
-  const ocupadas = new Set(ingresosHoy.filter((e) => !e.salidaMs).map((e) => e.pc));
+export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClose, pcInicial }) {
+  const { clientes, categorias, resumenHoy, fs, loaded } = data;
+  const ocupadas = new Set(data.activos.map((e) => e.pc));
   const [q, setQ] = useState("");
   const [cm, setCm] = useState("");
   const [sel, setSel] = useState(null);
-  const [pc, setPc] = useState(0);
+  const [pc, setPc] = useState(pcInicial || 0);
   const { pcs } = usePcs(fs);
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
@@ -23,9 +23,11 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
 
   const registrar = async (c) => {
     if (busy || !pc) return;
-    if (ocupadas.has(pc)) return showToast("Esa PC está en uso: marca primero la salida", true);
+    const otro = data.activos.find((e) => e.pc === pc);
+    if (otro && !window.confirm(`${otro.nombres} está en ${pcNombre(pc)}. ¿Pasarlo al aire y registrar aquí?`)) return;
     setBusy(true);
     try {
+      if (otro) await fs.transicion(otro.id, 0, user);
       const r = await fs.registrarIngreso(c, cm, user, pc);
       showToast(`${c.nombres} registrado · ${limaStamp(Date.now()).slice(11)}${r.n > 1 ? ` (ingreso n.º ${r.n} hoy)` : ""}`);
       onClose();
@@ -48,12 +50,12 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
             <div style={s.muted}>{c.dni || "sin DNI"} · {c.apodo} {catName(c.categoriaId)}{resumenHoy?.porCliente?.[c.id] ? ` · hoy: ${resumenHoy.porCliente[c.id]}` : ""}</div>
           </div>
         ))}
-        {loaded && !lista.length && <button style={{ ...s.btn("secondary"), margin: 8 }} onClick={() => onNuevo(q)}>Crear cliente</button>}
+        {loaded && !lista.length && <button style={{ ...s.btn("secondary"), margin: 8 }} onClick={() => (onNuevo ? onNuevo(q) : showToast("Crea el cliente en Clientes o usa Anónimo", true))}>Crear cliente</button>}
       </div>
       <div style={{ ...s.muted, marginTop: 4 }}>Cliente: {sel ? `${sel.nombres} ${sel.apellidos}` : "Selecciona un cliente"}</div>
       <div style={{ fontWeight: 600, margin: "14px 0 6px" }}>PC *</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(64px,1fr))", gap: 6, maxHeight: 130, overflowY: "auto" }}>
-        {(pcs || []).map((p) => <button key={p.id} disabled={!p.habilitada || ocupadas.has(p.id)} title={ocupadas.has(p.id) ? "En uso" : p.habilitada ? tecnico(p) : "Inhabilitada"} onClick={() => setPc(p.id)} style={{ ...s.btn(pc === p.id ? "primary" : "secondary"), padding: "6px 4px", opacity: p.habilitada && !ocupadas.has(p.id) ? 1 : 0.35, color: pc === p.id ? "#fff" : tecnico(p) === "Con falla" ? "#b91c1c" : "#374151" }}>{pcNombre(p.id)}</button>)}
+        {(pcs || []).map((p) => <button key={p.id} disabled={!p.habilitada} title={ocupadas.has(p.id) ? "En uso" : p.habilitada ? tecnico(p) : "Inhabilitada"} onClick={() => setPc(p.id)} style={{ ...s.btn(pc === p.id ? "primary" : "secondary"), padding: "6px 4px", opacity: p.habilitada ? 1 : 0.35, background: pc === p.id ? "#171717" : ocupadas.has(p.id) ? "#eef2ff" : "#fff", color: pc === p.id ? "#fff" : tecnico(p) === "Con falla" ? "#b91c1c" : "#374151" }}>{pcNombre(p.id)}</button>)}
       </div>
       <div style={{ fontWeight: 600, margin: "14px 0 6px" }}>Comentario (opcional)</div>
       <textarea style={{ ...s.input, minHeight: 60 }} placeholder="Sin comentario" value={cm} maxLength={500} onChange={(e) => setCm(e.target.value)} />

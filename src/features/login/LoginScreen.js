@@ -1,3 +1,4 @@
+import { Logo, Reloj } from "../common/Marca";
 import { useState, useEffect, useRef } from "react";
 import { FS } from "../../services/cyberFS";
 import { hashPin } from "../../services/normalizers";
@@ -16,8 +17,6 @@ export default function LoginScreen({ onLogin, s, isMobile }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [sel, setSel] = useState("");
-  const [ahora, setAhora] = useState(new Date());
-  useEffect(() => { const t = setInterval(() => setAhora(new Date()), 15000); return () => clearInterval(t); }, []);
   const elegir = () => { const u = staff.find((x) => x.id === sel); if (!u) return; setUser(u); setPin(""); setFirst(""); setError(""); setStep(u.pinHash ? "pin" : "newpin"); };
   const fails = useRef({ n: 0, until: 0 });
 
@@ -81,13 +80,10 @@ export default function LoginScreen({ onLogin, s, isMobile }) {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "#fff" }}>
-      <header style={{ display: "flex", alignItems: "center", gap: 16, padding: "10px 3vw", borderBottom: "1px solid #171717", flexWrap: "wrap" }}>
-        <div style={{ width: isMobile ? 56 : 110, height: isMobile ? 44 : 76, borderRadius: "50%", background: "#d9d9d9" }} />
+      <header style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 3vw", borderBottom: "1px solid #171717", flexWrap: "wrap" }}>
+        <Logo size={isMobile ? 44 : 68} />
         <div style={{ fontFamily: "'Pinyon Script',cursive", fontSize: isMobile ? 30 : 48, flex: 1 }}>{NEGOCIO}</div>
-        <div style={{ display: "flex", gap: 32, fontStyle: "italic", fontWeight: 300, fontSize: isMobile ? 14 : 24 }}>
-          <span>{ahora.toLocaleDateString("es-PE", { timeZone: "America/Lima" })}</span>
-          <span>{ahora.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}</span>
-        </div>
+        <Reloj pequeno={isMobile} />
       </header>
       <main style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
         <div style={{ width: "100%", maxWidth: 340 }}>

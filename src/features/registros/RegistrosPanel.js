@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo } from "react";
 import { Modal } from "../common/Common";
+import Transicion from "./Transicion";
 import EditarIngreso from "./EditarIngreso";
 import { PCS, pcNombre } from "../pcs/pcs";
 import IngresarPanel from "../ingresar/IngresarPanel";
 import { norm, limaStamp, fechaPe, horaPe } from "../../services/normalizers";
-import { downloadCsv } from "../../services/downloads";
+import { exportarExcel, exportarPdf } from "../../services/reportes";
+import { useAhora, duracion } from "../common/tiempo";
 
 export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
   const [nuevo, setNuevo] = useState(false);
@@ -13,6 +15,8 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
   const [dniQ, setDniQ] = useState("");
   const [q, setQ] = useState("");
   const [pcF, setPcF] = useState("");
+  const ahora = useAhora();
+  const [mover, setMover] = useState(null);
   const [lista, setLista] = useState([]);
   const [dias, setDias] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -45,9 +49,12 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
       showToast(`Salida registrada · ${e.nombres}`);
     } catch (err) { showToast("No se pudo marcar la salida: " + (err.code || err.message), true); }
   };
-  const exportar = () => downloadCsv(`registros-${esDni ? dniQ : dia}.csv`,
-    [["Fecha", "Apellidos", "Nombres", "DNI / documento", "Apodo", "PC", "Hora de ingreso", "Hora de salida", "Comentario", "Registró ingreso", "Registró salida"],
-      ...filas.map((e) => [fechaPe(limaStamp(e.tsMs).slice(0, 10)), e.apellidos, e.nombres, e.dni, e.apodo, pcNombre(e.pc), horaPe(e.tsMs), horaPe(e.salidaMs), e.comentario, e.usuario, e.salidaPor || ""])]);
+  const exportar = (tipo) => {
+    const nombre = `registros-${esDni ? dniQ : dia}`;
+    const cols = ["Fecha", "Apellidos", "Nombres", "DNI / documento", "PC", "Ingreso", "Salida", "Tiempo de uso", "Comentario", "Registró", "Registró salida", "Transiciones"];
+    const rows = filas.map((e) => [fechaPe(limaStamp(e.tsMs).slice(0, 10)), e.apellidos, e.nombres, e.dni, pcNombre(e.pc), horaPe(e.tsMs), horaPe(e.salidaMs), duracion(e, ahora), e.comentario, e.usuario, e.salidaPor || "", (e.cambios || []).join(" | ")]);
+    (tipo === "pdf" ? exportarPdf(nombre, `Ingresos ${esDni ? dniQ : fechaPe(dia)}`, cols, rows) : exportarExcel(nombre, cols, rows)).catch(() => showToast("No se pudo exportar", true));
+  };
 
   const chips = [{ dia: hoy, total: resumenHoy ? resumenHoy.total : 0 }, ...dias.filter((d) => d.dia !== hoy)].slice(0, 10);
 
@@ -63,7 +70,8 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
           <input style={{ ...s.input, flex: "1 1 160px", opacity: esDni ? 0.4 : 1 }} type="date" value={dia} max={hoy} disabled={esDni} onChange={(e) => setDia(e.target.value || hoy)} />
           <input style={{ ...s.input, flex: "1 1 160px" }} placeholder="Filtrar lo mostrado…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select style={{ ...s.input, flex: "0 1 160px" }} value={pcF} onChange={(e) => setPcF(e.target.value)}><option value="">Todas las PC</option>{PCS.map((n) => <option key={n} value={n}>{pcNombre(n)}</option>)}</select>
-          <button style={s.btn("secondary")} onClick={exportar}>Excel (CSV)</button>
+          <button style={s.btn("secondary")} onClick={() => exportar("xlsx")} disabled={!filas.length}>Excel</button>
+          <button style={s.btn("secondary")} onClick={() => exportar("pdf")} disabled={!filas.length}>PDF</button>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
           {chips.map((d) => (
@@ -92,7 +100,10 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
                   <td style={c}>{f.split("-").reverse().join("/")}<div style={s.muted}>{new Date(`${f}T12:00:00`).toLocaleDateString("es-PE", { weekday: "long" })}</div></td>
                   <td style={c}>{t.slice(11)}</td>
                   <td style={c}>{e.salidaMs ? <>{horaPe(e.salidaMs)}{limaStamp(e.salidaMs).slice(0, 10) !== f && <div style={s.muted}>{fechaPe(limaStamp(e.salidaMs).slice(0, 10))}</div>}</> : <button style={{ ...s.btn(), padding: "4px 8px" }} onClick={() => salida(e)}>Marcar salida</button>}</td>
-                  <td style={c}><span style={s.tag("#f3f4f6")}>{pcNombre(e.pc)}</span></td>
+                  <td style={c}><div style={s.muted}>{duracion(e, ahora)}</div><span style={s.tag("#f3f4f6")}>{pcNombre(e.pc)}</span>
+                    {!e.salidaMs && <button style={{ ...s.btn("secondary"), display: "block", padding: "3px 8px", marginTop: 4 }} onClick={() => setMover(e)}>Transición</button>}
+                    {(e.cambios || []).map((x, i) => <div key={i} style={s.muted}>{x}</div>)}
+                  </td>
                   <td style={c}>{e.comentario || <span style={s.muted}>Sin comentario</span>} <button style={{ border: "none", background: "none", cursor: "pointer", textDecoration: "underline", fontSize: 11 }} onClick={() => setEdit(e)}>{e.clienteId === "anonimo" ? "Completar datos" : "Modificar"}</button></td>
                   <td style={c}>{e.usuario || "—"}{e.salidaPor && <div style={s.muted}>Salida: {e.salidaPor}</div>}</td>
                 </tr>
@@ -103,6 +114,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
         {!filas.length && !loading && <div style={s.muted}>Sin registros.</div>}
       </div>
       {nuevo && <Modal s={s} title="Registrar ingreso" onClose={() => setNuevo(false)}><IngresarPanel data={data} user={user} s={s} showToast={showToast} onNuevo={onNuevo} onClose={() => setNuevo(false)} /></Modal>}
+      {mover && <Transicion e={mover} data={data} user={user} s={s} showToast={showToast} onClose={() => setMover(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === mover.id ? { ...x, ...c } : x)))} />}
       {edit && <EditarIngreso e={edit} data={data} s={s} showToast={showToast} onClose={() => setEdit(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === edit.id ? { ...x, ...c } : x)))} />}
     </div>
   );

@@ -120,6 +120,23 @@ export const FS = (localId) => {
       await authReady;
       await updateDoc(doc(db, `${root}_ingresos`, id), { salida: serverTimestamp(), salidaPor: user.name });
     },
+    async transicion(id, pc, user, desplazadoId) {
+      await authReady;
+      const hora = new Date().toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      const nombre = (n) => (n ? `PC ${n}` : "aire");
+      const ids = [id, desplazadoId].filter(Boolean);
+      return runTransaction(db, async (tx) => {
+        const refs = ids.map((x) => doc(db, `${root}_ingresos`, x));
+        const docs = [];
+        for (const r of refs) docs.push((await tx.get(r)).data());
+        if (docs.some((d) => d.salida)) throw new Error("Ese cliente ya salió");
+        const cambios = docs.map((d, i) => { const destino = i ? 0 : pc; return { pc: destino, cambios: [...(d.cambios || []), `${nombre(d.pc)} → ${nombre(destino)} · ${hora} · ${user.name}`] }; });
+        refs.forEach((r, i) => tx.update(r, cambios[i]));
+        return cambios[0];
+      });
+    },
+    watchPlano: (cb, err) => listen(ref("plano"), (s) => cb(s.exists() ? asArray(s.data().list) : []), err),
+    guardarPlano: (list) => mutateList(ref("plano"), () => list),
     watchPcs: (cb, err) => listen(ref("pcs"), (s) => cb(s.exists() ? asArray(s.data().list) : []), err),
     guardarPc: (p) => mutateList(ref("pcs"), (l) => [...l.filter((x) => x.id !== p.id), p]),
 

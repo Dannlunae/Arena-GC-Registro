@@ -7,6 +7,7 @@ export function useCyberData(currentUser) {
   const [clientes, setClientes] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [ingresosHoy, setIngresosHoy] = useState([]);
+  const [ingresosAyer, setIngresosAyer] = useState([]);
   const [resumenHoy, setResumenHoy] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -36,8 +37,13 @@ export function useCyberData(currentUser) {
     if (!fs) { setIngresosHoy([]); setResumenHoy(null); return; }
     const onErr = (e) => { console.error(e); setLoadError(e); };
     const un = [fs.watchDia(hoy, setIngresosHoy, onErr), fs.watchDiaResumen(hoy, setResumenHoy, onErr)];
+    const d = new Date(`${hoy}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);
+    un.push(fs.watchDia(d.toISOString().slice(0, 10), setIngresosAyer, onErr)); // quien entró ayer y sigue dentro
     return () => un.forEach((f) => f());
   }, [fs, hoy]);
 
-  return { fs, localId, clientes, categorias, ingresosHoy, resumenHoy, hoy, loaded, loadError };
+  // Sesiones sin salida; cada una sigue perteneciendo al día en que entró.
+  const activos = useMemo(() => [...ingresosAyer, ...ingresosHoy].filter((e) => !e.salidaMs && e.pc !== undefined), [ingresosAyer, ingresosHoy]);
+
+  return { fs, localId, clientes, categorias, ingresosHoy, activos, resumenHoy, hoy, loaded, loadError };
 }

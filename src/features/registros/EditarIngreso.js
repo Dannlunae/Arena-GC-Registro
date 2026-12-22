@@ -4,7 +4,7 @@ import { PCS, pcNombre } from "../pcs/pcs";
 import { porNombre } from "../../services/normalizers";
 
 export default function EditarIngreso({ e, data, s, showToast, onSaved, onClose }) {
-  const [pc, setPc] = useState(e.pc || "");
+  const [pc, setPc] = useState(e.pc ?? "");
   const [cm, setCm] = useState(e.comentario);
   const [id, setId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,13 +26,14 @@ export default function EditarIngreso({ e, data, s, showToast, onSaved, onClose 
         )}
         <select style={s.input} value={pc} onChange={(ev) => setPc(ev.target.value)}>
           <option value="" disabled>Elige una PC</option>
-          {PCS.map((n) => <option key={n} value={n}>{pcNombre(n)}</option>)}
+          {e.pc === 0 && <option value={0}>En el aire</option>}
+          {PCS.filter((n) => !data.activos.some((x) => x.pc === n && x.id !== e.id)).map((n) => <option key={n} value={n}>{pcNombre(n)}</option>)}
         </select>
         <textarea style={s.input} placeholder="Comentario" maxLength={500} value={cm} onChange={(ev) => setCm(ev.target.value)} />
       </div>
       <div style={{ ...s.row, justifyContent: "flex-end", marginTop: 12 }}>
         <button style={s.btn("secondary")} onClick={onClose}>Cancelar</button>
-        <button style={s.btn()} disabled={busy || !pc} onClick={guardar}>Guardar</button>
+        <button style={s.btn()} disabled={busy || pc === ""} onClick={guardar}>Guardar</button>
       </div>
     </Modal>
   );
