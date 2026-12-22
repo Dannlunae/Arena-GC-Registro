@@ -85,23 +85,43 @@ export const FS = (localId) => {
 
     // El ingreso guarda solo dni, nombres y apodo + hora del servidor. El contador del día
     // («n.º 2 del día») vive en el resumen del día, no en el cliente.
-    async registrarIngreso(cliente, comentario, user) {
+    async registrarIngreso(cliente, comentario, user, pc) {
+      if (!pc) throw new Error("Elige una PC");
       await authReady;
       const dia = dayKeyOf(Date.now());
       const iref = doc(ingresosCol()), dref = diaRef(dia);
       return runTransaction(db, async (tx) => {
         const ds = await tx.get(dref);
-        const n = ((ds.exists() && ds.data().porCliente && ds.data().porCliente[cliente.id]) || 0) + 1;
-        tx.set(iref, { ...copiaParaIngreso(cliente), comentario: String(comentario || "").trim().slice(0, 500),
+        const n = cliente.id === "anonimo" ? 1 : ((ds.exists() && ds.data().porCliente && ds.data().porCliente[cliente.id]) || 0) + 1;
+        tx.set(iref, { ...copiaParaIngreso(cliente), pc, comentario: String(comentario || "").trim().slice(0, 500),
           ts: serverTimestamp(), dia, n, usuario: user.name, userId: user.userId });
         tx.set(dref, { dia, total: increment(1), porCliente: { [cliente.id]: increment(1) } }, { merge: true });
         return { n };
       });
     },
-    async comentarIngreso(id, texto) {
+    async editarIngreso(id, { pc, comentario, cliente }) {
       await authReady;
-      await updateDoc(doc(db, `${root}_ingresos`, id), { comentario: String(texto || "").trim().slice(0, 500) });
+      const iref = doc(db, `${root}_ingresos`, id);
+      return runTransaction(db, async (tx) => {
+        const actual = (await tx.get(iref)).data();
+        const cambios = { pc, comentario: String(comentario || "").trim().slice(0, 500) };
+        if (cliente) {
+          if (actual.clienteId !== "anonimo") throw new Error("Este ingreso ya fue completado");
+          const dref = diaRef(actual.dia), ds = await tx.get(dref);
+          const n = ((ds.exists() && ds.data().porCliente?.[cliente.id]) || 0) + 1;
+          Object.assign(cambios, copiaParaIngreso(cliente), { n });
+          tx.set(dref, { porCliente: { anonimo: increment(-1), [cliente.id]: increment(1) } }, { merge: true });
+        }
+        tx.update(iref, cambios);
+        return cambios;
+      });
     },
+    async marcarSalida(id, user) {
+      await authReady;
+      await updateDoc(doc(db, `${root}_ingresos`, id), { salida: serverTimestamp(), salidaPor: user.name });
+    },
+    watchPcs: (cb, err) => listen(ref("pcs"), (s) => cb(s.exists() ? asArray(s.data().list) : []), err),
+    guardarPc: (p) => mutateList(ref("pcs"), (l) => [...l.filter((x) => x.id !== p.id), p]),
 
     watchDia: (dia, cb, err) => listen(query(ingresosCol(), where("dia", "==", dia)), (s) => cb(ordenar(s.docs.map(toIng))), err),
     watchDiaResumen: (dia, cb, err) => listen(diaRef(dia), (s) => cb(s.exists() ? s.data() : null), err),

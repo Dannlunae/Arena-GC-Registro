@@ -97,7 +97,7 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
           <div style={{ display: "grid", gap: 8 }}>
             <input style={s.input} placeholder="Nombres" maxLength={80} value={form.nombres} onChange={set("nombres")} autoFocus />
             <input style={s.input} placeholder="Apellidos" maxLength={80} value={form.apellidos} onChange={set("apellidos")} />
-            <input style={s.input} placeholder="DNI (8 números)" inputMode="numeric" maxLength={8} value={form.dni} onChange={set("dni")} />
+            <input style={s.input} placeholder="DNI u otro documento (obligatorio)" maxLength={12} value={form.dni} onChange={set("dni")} />
             <input style={s.input} placeholder="Apodo (opcional)" maxLength={40} value={form.apodo} onChange={set("apodo")} />
             <select style={s.input} value={form.categoriaId} onChange={set("categoriaId")}>
               <option value="">Sin categoría</option>

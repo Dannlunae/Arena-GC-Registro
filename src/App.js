@@ -6,6 +6,8 @@ import LoginScreen from "./features/login/LoginScreen";
 import ClientesManager, { PhotoViewer } from "./features/clientes/ClientesManager";
 import CategoriasManager from "./features/categorias/CategoriasManager";
 import RegistrosPanel from "./features/registros/RegistrosPanel";
+import Dashboard from "./features/dashboard/Dashboard";
+import PcsPanel from "./features/pcs/PcsPanel";
 import StaffManager from "./features/staff/StaffManager";
 
 class ErrorBoundary extends Component {
@@ -34,7 +36,7 @@ function Main() {
   const isMobile = useIsMobile();
   const s = makeStyles(isMobile);
   const [user, setUser] = useState(loadUser);
-  const [tab, setTab] = useState("registros");
+  const [tab, setTab] = useState("dashboard");
   const [open, setOpen] = useState(() => window.innerWidth >= 768); // menú lateral
   const [toast, setToast] = useState(null);
   const [nuevoPre, setNuevoPre] = useState(null);
@@ -46,12 +48,12 @@ function Main() {
     setToast({ msg, bad }); clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), bad ? 6000 : 2500);
   };
-  const login = (u) => { sessionStorage.setItem("cyber_user", JSON.stringify(u)); setUser(u); setTab("registros"); };
+  const login = (u) => { sessionStorage.setItem("cyber_user", JSON.stringify(u)); setUser(u); setTab("dashboard"); };
   const salir = () => { sessionStorage.removeItem("cyber_user"); setUser(null); };
 
   if (!user) return <LoginScreen onLogin={login} s={s} isMobile={isMobile} />;
 
-  const nav = [["clientes", "Clientes"], ["registros", "Registro"], ["categorias", "Categorías"], ...(user.isAdmin ? [["personal", "Personal"]] : [])];
+  const nav = [["dashboard", "Dashboard"], ["clientes", "Clientes"], ["registros", "Registro"], ["pcs", "PCs"], ["categorias", "Categorías"], ...(user.isAdmin ? [["personal", "Personal"]] : [])];
   const props = { data, user, s, isMobile, showToast, onVer: setVer };
 
   return (
@@ -75,6 +77,8 @@ function Main() {
           </div>
         </div>
         {data.loadError && <div style={{ ...s.card, borderColor: "#fecaca", background: "#fef2f2", color: "#b91c1c" }}>No se pudieron leer los datos ({data.loadError.code || data.loadError.message}). Revisa tu conexión y las reglas de Firebase.</div>}
+        {tab === "dashboard" && <Dashboard {...props} />}
+        {tab === "pcs" && <PcsPanel {...props} />}
         {tab === "clientes" && <ClientesManager {...props} nuevoPre={nuevoPre} onNuevoConsumido={() => setNuevoPre(null)} />}
         {tab === "registros" && <RegistrosPanel {...props} onNuevo={(q) => { setNuevoPre(q); setTab("clientes"); }} />}
         {tab === "categorias" && <CategoriasManager {...props} />}

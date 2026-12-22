@@ -1,5 +1,5 @@
 // Funciones puras (sin Firebase ni React): se pueden probar solas.
-export const REQUIRE_DNI = false; // true = DNI obligatorio al registrar un cliente
+export const REQUIRE_DNI = true; // true = DNI obligatorio al registrar un cliente
 export const TZ = "America/Lima";
 
 export const asArray = (v) => (Array.isArray(v) ? v : []);
@@ -12,6 +12,9 @@ export const porNombre = (a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`
 export const limaStamp = (d) => new Date(d).toLocaleString("sv-SE", { timeZone: TZ }); // 2026-11-17 15:23:30
 export const dayKeyOf = (d) => limaStamp(d).slice(0, 10); // 2026-11-17
 
+export const fechaPe = (dia) => dia.split("-").reverse().join("/");
+export const horaPe = (ms) => (ms ? limaStamp(ms).slice(11) : "");
+
 export async function sha256(str) {
   if (!str) return "";
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
@@ -23,7 +26,7 @@ export function normalizarCliente(f) {
   return {
     nombres: clean(f.nombres).slice(0, 80),
     apellidos: clean(f.apellidos).slice(0, 80),
-    dni: String(f.dni || "").replace(/\s/g, ""),
+    dni: String(f.dni || "").replace(/\s/g, "").toUpperCase(),
     apodo: clean(f.apodo).slice(0, 40),
     categoriaId: String(f.categoriaId || ""),
   };
@@ -31,7 +34,7 @@ export function normalizarCliente(f) {
 
 export function validarCliente(c) {
   if (!c.nombres || !c.apellidos) throw new Error("Escribe nombres y apellidos");
-  if (c.dni ? !/^\d{8}$/.test(c.dni) : REQUIRE_DNI) throw new Error("El DNI debe tener 8 números");
+  if (c.dni ? !/^(\d{8,9}|(?=.*[A-Z])[A-Z0-9]{6,12})$/.test(c.dni) : REQUIRE_DNI) throw new Error("Escribe un DNI (8 números) u otro documento válido");
   if (c.apodo && !keyOf(c.apodo)) throw new Error("Apodo no válido");
   if (c.apodo && keyOf(c.apodo) === keyOf(nom(c))) throw new Error("El apodo no puede ser igual al nombre");
 }
@@ -60,7 +63,7 @@ export const normalizeCliente = (r) => ({
 });
 export const normalizeIngreso = (r) => ({
   ...r, dni: r.dni || "", apodo: r.apodo || "", comentario: r.comentario || "",
-  n: Number(r.n) || 1, tsMs: r.ts && r.ts.toMillis ? r.ts.toMillis() : Date.now(),
+  n: Number(r.n) || 1, apellidos: r.apellidos || "", salidaMs: r.salida && r.salida.toMillis ? r.salida.toMillis() : null, tsMs: r.ts && r.ts.toMillis ? r.ts.toMillis() : Date.now(),
 });
 // El ingreso guarda SOLO estos datos del cliente (ahorro de datos): no arrastra foto ni el resto.
-export const copiaParaIngreso = (c) => ({ clienteId: c.id, dni: c.dni || "", nombres: c.nombres, apodo: c.apodo || "" });
+export const copiaParaIngreso = (c) => ({ clienteId: c.id, dni: c.dni || "", nombres: c.nombres, apellidos: c.apellidos || "", apodo: c.apodo || "" });
