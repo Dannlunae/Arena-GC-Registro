@@ -15,6 +15,10 @@ export default function LoginScreen({ onLogin, s, isMobile }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [sel, setSel] = useState("");
+  const [ahora, setAhora] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setAhora(new Date()), 15000); return () => clearInterval(t); }, []);
+  const elegir = () => { const u = staff.find((x) => x.id === sel); if (!u) return; setUser(u); setPin(""); setFirst(""); setError(""); setStep(u.pinHash ? "pin" : "newpin"); };
   const fails = useRef({ n: 0, until: 0 });
 
   const loadStaff = async (localId, retries = 2) => {
@@ -76,29 +80,30 @@ export default function LoginScreen({ onLogin, s, isMobile }) {
   const titulo = { pin: "Ingresa tu PIN", newpin: "Crea tu PIN (4 a 6 números)", confirm: "Repite tu PIN" }[step];
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, background: "#f0f2f5" }}>
-      <div style={{ width: "100%", maxWidth: 380 }}>
-        <div style={{ textAlign: "center", marginBottom: 22 }}>
-          <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: -0.5, lineHeight: 1 }}>Registro de ingresos</div>
-          <div style={{ fontSize: 11, color: "#9ca3af", letterSpacing: 1.5, marginTop: 6 }}>{NEGOCIO.toUpperCase()}</div>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "#fff" }}>
+      <header style={{ display: "flex", alignItems: "center", gap: 16, padding: "10px 3vw", borderBottom: "1px solid #171717", flexWrap: "wrap" }}>
+        <div style={{ width: isMobile ? 56 : 110, height: isMobile ? 44 : 76, borderRadius: "50%", background: "#d9d9d9" }} />
+        <div style={{ fontFamily: "'Pinyon Script',cursive", fontSize: isMobile ? 30 : 48, flex: 1 }}>{NEGOCIO}</div>
+        <div style={{ display: "flex", gap: 32, fontStyle: "italic", fontWeight: 300, fontSize: isMobile ? 14 : 24 }}>
+          <span>{ahora.toLocaleDateString("es-PE", { timeZone: "America/Lima" })}</span>
+          <span>{ahora.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}</span>
         </div>
-        <div style={{ ...s.card, padding: 24, borderRadius: 16, boxShadow: "0 4px 24px rgba(0,0,0,0.08)" }}>
-
+      </header>
+      <main style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div style={{ width: "100%", maxWidth: 340 }}>
+        <div style={{ textAlign: "center", fontSize: 20, fontWeight: 600 }}>Inicia Sesión</div>
         {step === "local" && LOCALES.map((l) => (
           <button key={l.id} style={{ ...cardBtn, marginBottom: 8 }} onClick={async () => { setLocal(l.id); await loadStaff(l.id); setStep("user"); }}>{l.nombre}</button>
         ))}
 
         {step === "user" && (
           <>
-            <div style={{ ...s.muted, textAlign: "center", marginBottom: 12 }}>¿Quién eres?</div>
-            {loading && <div style={{ ...s.muted, textAlign: "center" }}>Cargando…</div>}
-            {staff.map((u) => (
-              <button key={u.id} style={{ ...cardBtn, marginBottom: 8 }} onClick={() => { setUser(u); setPin(""); setFirst(""); setError(""); setStep(u.pinHash ? "pin" : "newpin"); }}>
-                <span style={{ width: 34, height: 34, borderRadius: "50%", background: "#111827", color: "#ffffff", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900 }}>{u.name[0]}</span>
-                <span>{u.name}<br /><span style={s.muted}>{(ROLE_INFO[u.roles[0]] || {}).label}{u.pinHash ? "" : " · sin PIN"}</span></span>
-              </button>
-            ))}
-            {LOCALES.length > 1 && <button style={{ ...s.btn("secondary"), width: "100%" }} onClick={() => setStep("local")}>← Cambiar local</button>}
+            <div style={{ textAlign: "center", fontSize: 13, margin: "8px 0 20px" }}>Elige tu Usuario</div>
+            <select style={s.input} value={sel} onChange={(e) => setSel(e.target.value)}>
+              <option value="">{loading ? "Cargando…" : "Selecciona un usuario"}</option>
+              {staff.map((u) => <option key={u.id} value={u.id}>{u.name}{u.pinHash ? "" : " · sin PIN"}</option>)}
+            </select>
+            <button style={{ ...s.btn(), width: "100%", marginTop: 12, opacity: sel ? 1 : 0.6 }} onClick={elegir}>Log In</button>
           </>
         )}
 
@@ -120,7 +125,7 @@ export default function LoginScreen({ onLogin, s, isMobile }) {
         )}
         {error && <div style={{ color: "#b91c1c", textAlign: "center", marginTop: 12, fontSize: 13, fontWeight: 700 }}>{error}</div>}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

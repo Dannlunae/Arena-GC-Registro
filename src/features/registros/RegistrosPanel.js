@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
-import { PromptModal } from "../common/Common";
+import { PromptModal, Modal } from "../common/Common";
+import IngresarPanel from "../ingresar/IngresarPanel";
 import { norm, limaStamp } from "../../services/normalizers";
 import { downloadCsv } from "../../services/downloads";
 
-export default function RegistrosPanel({ data, s, showToast }) {
+export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
+  const [nuevo, setNuevo] = useState(false);
   const { fs, hoy, ingresosHoy, resumenHoy } = data;
   const [dia, setDia] = useState(hoy);
   const [dniQ, setDniQ] = useState("");
@@ -48,8 +50,11 @@ export default function RegistrosPanel({ data, s, showToast }) {
 
   return (
     <div>
-      <div style={s.title}>REGISTROS</div>
       <div style={s.card}>
+        <div style={{ ...s.row, marginBottom: 12 }}>
+          <div><div style={{ fontSize: 18, fontWeight: 600 }}>Historial de ingresos</div><div style={s.muted}>Consulta cuándo ingresó cada cliente y los detalles de su visita.</div></div>
+          <button style={s.btn()} onClick={() => setNuevo(true)}>+ Registrar ingreso</button>
+        </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input style={{ ...s.input, flex: "1 1 160px" }} placeholder="Escribe un DNI de 8 números…" inputMode="numeric" maxLength={8} value={dniQ} onChange={(e) => setDniQ(e.target.value.replace(/\D/g, ""))} />
           <input style={{ ...s.input, flex: "1 1 160px", opacity: esDni ? 0.4 : 1 }} type="date" value={dia} max={hoy} disabled={esDni} onChange={(e) => setDia(e.target.value || hoy)} />
@@ -70,22 +75,19 @@ export default function RegistrosPanel({ data, s, showToast }) {
       </div>
       <div style={{ ...s.card, overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <thead><tr style={{ color: "#6b7280", textAlign: "left" }}>
-            {["Fecha", "Hora", "DNI", "Nombres", "Apodo", "Comentario", "Registró", ""].map((h) => <th key={h} style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{h}</th>)}
+          <thead><tr style={{ color: "#6b7280", textAlign: "left", background: "#f5f5f5", fontSize: 11, textTransform: "uppercase" }}>
+            {["Cliente", "Fecha de ingreso", "Hora (24 h)", "Comentario"].map((h) => <th key={h} style={{ padding: 8 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {filas.map((e) => {
-              const t = limaStamp(e.tsMs);
+              const t = limaStamp(e.tsMs), f = t.slice(0, 10);
+              const c = { padding: "10px 8px" };
               return (
                 <tr key={e.id} style={{ borderTop: "1px solid #e5e7eb", verticalAlign: "top" }}>
-                  <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{t.slice(0, 10)}</td>
-                  <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{t.slice(11)}</td>
-                  <td style={{ padding: "6px 8px" }}>{e.dni || "—"}</td>
-                  <td style={{ padding: "6px 8px" }}>{e.nombres} {e.n > 1 && <span style={s.tag("#111827", "#ffffff")}>Repetido · n.º {e.n} del día</span>}</td>
-                  <td style={{ padding: "6px 8px" }}>{e.apodo || "—"}</td>
-                  <td style={{ padding: "6px 8px" }}>{e.comentario}</td>
-                  <td style={{ padding: "6px 8px" }}>{e.usuario || "—"}</td>
-                  <td style={{ padding: "6px 8px" }}><button style={{ ...s.btn("secondary"), padding: "4px 8px" }} onClick={() => setEdit(e)}>Comentar</button></td>
+                  <td style={c}><div style={{ fontWeight: 500 }}>{e.nombres} {e.n > 1 && <span style={s.tag("#171717", "#fff")}>n.º {e.n} del día</span>}</div><div style={s.muted}>{e.dni || "sin DNI"} · {e.apodo || "—"}</div></td>
+                  <td style={c}>{f.split("-").reverse().join("/")}<div style={s.muted}>{new Date(`${f}T12:00:00`).toLocaleDateString("es-PE", { weekday: "long" })}</div></td>
+                  <td style={c}>{t.slice(11)}</td>
+                  <td style={c}>{e.comentario || <span style={s.muted}>Sin comentario</span>} <button style={{ border: "none", background: "none", cursor: "pointer", textDecoration: "underline", fontSize: 11 }} onClick={() => setEdit(e)}>Modificar</button></td>
                 </tr>
               );
             })}
@@ -93,6 +95,7 @@ export default function RegistrosPanel({ data, s, showToast }) {
         </table>
         {!filas.length && !loading && <div style={s.muted}>Sin registros.</div>}
       </div>
+      {nuevo && <Modal s={s} title="Registrar ingreso" onClose={() => setNuevo(false)}><IngresarPanel data={data} user={user} s={s} showToast={showToast} onNuevo={onNuevo} onClose={() => setNuevo(false)} /></Modal>}
       {edit && <PromptModal s={s} title={`Comentario · ${edit.nombres}`} initial={edit.comentario} onSave={guardarComentario} onClose={() => setEdit(null)} />}
     </div>
   );

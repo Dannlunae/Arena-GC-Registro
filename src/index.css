@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pinyon+Script&display=swap');
 *{box-sizing:border-box}
 body{margin:0;background:#f0f2f5;color:#111827;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
 button,input,select{font-family:inherit}

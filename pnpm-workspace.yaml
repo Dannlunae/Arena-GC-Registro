@@ -1,0 +1,6 @@
+nodeLinker: hoisted
+allowBuilds:
+  "@firebase/util": true
+  core-js: false
+  core-js-pure: false
+  protobufjs: true

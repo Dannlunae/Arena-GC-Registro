@@ -3,7 +3,6 @@ import { useIsMobile, makeStyles } from "./theme";
 import { useCyberData } from "./hooks/useCyberData";
 import { ROLE_INFO, NEGOCIO } from "./constants";
 import LoginScreen from "./features/login/LoginScreen";
-import IngresarPanel from "./features/ingresar/IngresarPanel";
 import ClientesManager, { PhotoViewer } from "./features/clientes/ClientesManager";
 import CategoriasManager from "./features/categorias/CategoriasManager";
 import RegistrosPanel from "./features/registros/RegistrosPanel";
@@ -35,8 +34,8 @@ function Main() {
   const isMobile = useIsMobile();
   const s = makeStyles(isMobile);
   const [user, setUser] = useState(loadUser);
-  const [tab, setTab] = useState("ingresar");
-  const [open, setOpen] = useState(false); // menú lateral en celular
+  const [tab, setTab] = useState("registros");
+  const [open, setOpen] = useState(() => window.innerWidth >= 768); // menú lateral
   const [toast, setToast] = useState(null);
   const [nuevoPre, setNuevoPre] = useState(null);
   const [ver, setVer] = useState(null);
@@ -47,51 +46,37 @@ function Main() {
     setToast({ msg, bad }); clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), bad ? 6000 : 2500);
   };
-  const login = (u) => { sessionStorage.setItem("cyber_user", JSON.stringify(u)); setUser(u); setTab("ingresar"); };
-  const salir = () => { sessionStorage.removeItem("cyber_user"); setUser(null); setOpen(false); };
+  const login = (u) => { sessionStorage.setItem("cyber_user", JSON.stringify(u)); setUser(u); setTab("registros"); };
+  const salir = () => { sessionStorage.removeItem("cyber_user"); setUser(null); };
 
   if (!user) return <LoginScreen onLogin={login} s={s} isMobile={isMobile} />;
 
-  const nav = [["ingresar", "Ingresar"], ["clientes", "Clientes"], ["registros", "Registros"], ["categorias", "Categorías"], ...(user.isAdmin ? [["personal", "Personal"]] : [])];
+  const nav = [["clientes", "Clientes"], ["registros", "Registro"], ["categorias", "Categorías"], ...(user.isAdmin ? [["personal", "Personal"]] : [])];
   const props = { data, user, s, isMobile, showToast, onVer: setVer };
 
   return (
     <div style={s.app}>
-      <div style={s.header}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          {isMobile && (
-            <button onClick={() => setOpen(!open)} aria-label="Menú" style={{ background: "transparent", border: "none", cursor: "pointer", padding: 6, display: "flex", flexDirection: "column", gap: 4.5 }}>
-              <span style={{ display: "block", width: 20, height: 2, background: "#374151", borderRadius: 2 }} />
-              <span style={{ display: "block", width: 14, height: 2, background: "#374151", borderRadius: 2 }} />
-              <span style={{ display: "block", width: 20, height: 2, background: "#374151", borderRadius: 2 }} />
-            </button>
-          )}
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: -0.3, lineHeight: 1.1 }}>Registro de ingresos</div>
-            {!isMobile && <div style={{ fontSize: 10, color: "#9ca3af", fontWeight: 500, letterSpacing: 1, marginTop: 2 }}>{NEGOCIO.toUpperCase()}</div>}
-          </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {!isMobile && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 20, padding: "5px 12px 5px 6px" }}>
-              <span style={{ width: 26, height: 26, borderRadius: "50%", background: "#111827", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700 }}>{(user.name || "?").charAt(0).toUpperCase()}</span>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{user.name}</span>
-              <span style={{ fontSize: 11, color: "#9ca3af" }}>{(ROLE_INFO[user.role] || {}).label}</span>
-            </div>
-          )}
-          <button onClick={salir} style={s.btn("secondary")}>Salir</button>
-        </div>
-      </div>
       <div style={s.sidebar(open)}>
+        <div style={{ padding: 10 }}><button onClick={() => setOpen(!open)} aria-label="Menú" style={{ ...s.btn("secondary"), fontSize: 18 }}>☰</button></div>
         {nav.map(([id, label]) => (
-          <button key={id} style={s.navBtn(tab === id)} onClick={() => { setTab(id); setOpen(false); }}>{label}</button>
+          <button key={id} style={s.navBtn(tab === id)} onClick={() => { setTab(id); if (isMobile) setOpen(false); }}>{label}</button>
         ))}
+        <div style={{ ...s.muted, padding: "12px 16px" }}>Panel de trabajo</div>
       </div>
       <div style={s.content}>
+        <div style={{ ...s.row, marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {!open && <button onClick={() => setOpen(!open)} aria-label="Menú" style={{ ...s.btn("secondary"), fontSize: 18 }}>☰</button>}
+            <div style={{ fontWeight: 700, fontSize: 20 }}>{tab === "registros" ? "Registro / Ingresos" : (nav.find((n) => n[0] === tab) || [])[1]}</div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={s.muted}>{user.name}</span>
+            <button onClick={salir} style={s.btn("secondary")}>Salir</button>
+          </div>
+        </div>
         {data.loadError && <div style={{ ...s.card, borderColor: "#fecaca", background: "#fef2f2", color: "#b91c1c" }}>No se pudieron leer los datos ({data.loadError.code || data.loadError.message}). Revisa tu conexión y las reglas de Firebase.</div>}
-        {tab === "ingresar" && <IngresarPanel {...props} onNuevo={(q) => { setNuevoPre(q); setTab("clientes"); }} />}
         {tab === "clientes" && <ClientesManager {...props} nuevoPre={nuevoPre} onNuevoConsumido={() => setNuevoPre(null)} />}
-        {tab === "registros" && <RegistrosPanel {...props} />}
+        {tab === "registros" && <RegistrosPanel {...props} onNuevo={(q) => { setNuevoPre(q); setTab("clientes"); }} />}
         {tab === "categorias" && <CategoriasManager {...props} />}
         {tab === "personal" && user.isAdmin && <StaffManager {...props} />}
       </div>
