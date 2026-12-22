@@ -12,6 +12,7 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
   const [sel, setSel] = useState(null);
   const [pc, setPc] = useState(pcInicial || 0);
   const { pcs } = usePcs(fs);
+  const [seguir, setSeguir] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
 
@@ -24,13 +25,12 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
   const registrar = async (c) => {
     if (busy || !pc) return;
     const otro = data.activos.find((e) => e.pc === pc);
-    if (otro && !window.confirm(`${otro.nombres} está en ${pcNombre(pc)}. ¿Pasarlo al aire y registrar aquí?`)) return;
+    if (otro && !window.confirm(`${otro.nombres} está en ${pcNombre(pc)}. ¿Pasarlo a State y registrar aquí?`)) return;
     setBusy(true);
     try {
-      if (otro) await fs.transicion(otro.id, 0, user);
-      const r = await fs.registrarIngreso(c, cm, user, pc);
+      const r = await fs.registrarIngreso(c, cm, user, pc, otro?.id);
       showToast(`${c.nombres} registrado · ${limaStamp(Date.now()).slice(11)}${r.n > 1 ? ` (ingreso n.º ${r.n} hoy)` : ""}`);
-      onClose();
+      if (seguir) { setSel(null); setQ(""); setCm(""); setPc(0); } else onClose();
     } catch (e) { showToast(e.message || "No se pudo registrar", true); }
     finally { setBusy(false); }
   };
@@ -47,7 +47,7 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
         {lista.map((c) => (
           <div key={c.id} onClick={() => setSel(c)} style={{ padding: "7px 10px", cursor: "pointer", background: sel && sel.id === c.id ? "#eef2ff" : "#fff" }}>
             <div style={{ fontWeight: 600, fontSize: 13 }}>{c.nombres} {c.apellidos}</div>
-            <div style={s.muted}>{c.dni || "sin DNI"} · {c.apodo} {catName(c.categoriaId)}{resumenHoy?.porCliente?.[c.id] ? ` · hoy: ${resumenHoy.porCliente[c.id]}` : ""}</div>
+            <div style={s.muted}>{c.dni ? `${c.tipoDoc} ${c.dni}` : "sin documento"}{data.activos.some((x) => x.clienteId === c.id) ? " · ya está dentro" : ""} · {c.apodo} {catName(c.categoriaId)}{resumenHoy?.porCliente?.[c.id] ? ` · hoy: ${resumenHoy.porCliente[c.id]}` : ""}</div>
           </div>
         ))}
         {loaded && !lista.length && <button style={{ ...s.btn("secondary"), margin: 8 }} onClick={() => (onNuevo ? onNuevo(q) : showToast("Crea el cliente en Clientes o usa Anónimo", true))}>Crear cliente</button>}
@@ -59,6 +59,7 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
       </div>
       <div style={{ fontWeight: 600, margin: "14px 0 6px" }}>Comentario (opcional)</div>
       <textarea style={{ ...s.input, minHeight: 60 }} placeholder="Sin comentario" value={cm} maxLength={500} onChange={(e) => setCm(e.target.value)} />
+      <label style={{ ...s.muted, display: "block", marginTop: 10 }}><input type="checkbox" checked={seguir} onChange={(e) => setSeguir(e.target.checked)} /> Registrar otro ingreso al terminar</label>
       <div style={{ ...s.row, justifyContent: "flex-end", marginTop: 16 }}>
         <button style={s.btn("secondary")} onClick={onClose}>Cancelar</button>
         <button style={{ ...s.btn(), background: "#4f46e5", borderColor: "#4f46e5", opacity: sel && pc && !busy ? 1 : 0.5 }} disabled={!sel || !pc || busy} onClick={() => registrar(sel)}>Registro</button>

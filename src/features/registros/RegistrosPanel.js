@@ -5,6 +5,7 @@ import EditarIngreso from "./EditarIngreso";
 import { PCS, pcNombre } from "../pcs/pcs";
 import IngresarPanel from "../ingresar/IngresarPanel";
 import { norm, limaStamp, fechaPe, horaPe } from "../../services/normalizers";
+import { downloadCsv } from "../../services/downloads";
 import { exportarExcel, exportarPdf } from "../../services/reportes";
 import { useAhora, duracion } from "../common/tiempo";
 
@@ -51,8 +52,15 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
   };
   const exportar = (tipo) => {
     const nombre = `registros-${esDni ? dniQ : dia}`;
-    const cols = ["Fecha", "Apellidos", "Nombres", "DNI / documento", "PC", "Ingreso", "Salida", "Tiempo de uso", "Comentario", "Registró", "Registró salida", "Transiciones"];
-    const rows = filas.map((e) => [fechaPe(limaStamp(e.tsMs).slice(0, 10)), e.apellidos, e.nombres, e.dni, pcNombre(e.pc), horaPe(e.tsMs), horaPe(e.salidaMs), duracion(e, ahora), e.comentario, e.usuario, e.salidaPor || "", (e.cambios || []).join(" | ")]);
+    const cols = ["Fecha", "Apellidos", "Nombres", "Tipo de documento", "Número", "Ingreso", "Salida", "Tiempo de uso", "PC inicial", "Transiciones", "PC final", "Comentario", "Registró", "Registró salida", "Correcciones de hora"];
+    const origen = (x) => x.split(" → ")[0];
+    const rows = filas.map((e) => {
+      const h = e.cambios || [];
+      const inicialPc = h.length ? origen(h[0]) : pcNombre(e.pc);
+      const finalPc = !e.salidaMs ? "Aún dentro" : e.pc ? pcNombre(e.pc) : h.length ? origen(h[h.length - 1]) : pcNombre(e.pc);
+      return [fechaPe(limaStamp(e.tsMs).slice(0, 10)), e.apellidos, e.nombres, e.tipoDoc, e.dni, horaPe(e.tsMs), horaPe(e.salidaMs), duracion(e, ahora), inicialPc, h.join(" | "), finalPc, e.comentario, e.usuario, e.salidaPor || "", (e.ajustes || []).join(" | ")];
+    });
+    if (tipo === "csv") return downloadCsv(`${nombre}.csv`, [cols, ...rows]);
     (tipo === "pdf" ? exportarPdf(nombre, `Ingresos ${esDni ? dniQ : fechaPe(dia)}`, cols, rows) : exportarExcel(nombre, cols, rows)).catch(() => showToast("No se pudo exportar", true));
   };
 
@@ -72,6 +80,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
           <select style={{ ...s.input, flex: "0 1 160px" }} value={pcF} onChange={(e) => setPcF(e.target.value)}><option value="">Todas las PC</option>{PCS.map((n) => <option key={n} value={n}>{pcNombre(n)}</option>)}</select>
           <button style={s.btn("secondary")} onClick={() => exportar("xlsx")} disabled={!filas.length}>Excel</button>
           <button style={s.btn("secondary")} onClick={() => exportar("pdf")} disabled={!filas.length}>PDF</button>
+          <button style={s.btn("secondary")} onClick={() => exportar("csv")} disabled={!filas.length}>CSV</button>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
           {chips.map((d) => (
@@ -96,9 +105,9 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
               const c = { padding: "10px 8px" };
               return (
                 <tr key={e.id} style={{ borderTop: "1px solid #e5e7eb", verticalAlign: "top" }}>
-                  <td style={c}><div style={{ fontWeight: 500 }}>{[e.apellidos, e.nombres].filter(Boolean).join(", ")} {e.n > 1 && <span style={s.tag("#171717", "#fff")}>n.º {e.n} del día</span>}</div><div style={s.muted}>{e.dni || "sin DNI"} · {e.apodo || "—"}</div></td>
+                  <td style={c}><div style={{ fontWeight: 500 }}>{[e.apellidos, e.nombres].filter(Boolean).join(", ")} {e.n > 1 && <span style={s.tag("#171717", "#fff")}>n.º {e.n} del día</span>}</div><div style={s.muted}>{e.dni ? `${e.tipoDoc} ${e.dni}` : "sin documento"} · {e.apodo || "—"}</div></td>
                   <td style={c}>{f.split("-").reverse().join("/")}<div style={s.muted}>{new Date(`${f}T12:00:00`).toLocaleDateString("es-PE", { weekday: "long" })}</div></td>
-                  <td style={c}>{t.slice(11)}</td>
+                  <td style={c}>{t.slice(11)}{(e.ajustes || []).map((x, i) => <div key={i} style={s.muted}>{x}</div>)}</td>
                   <td style={c}>{e.salidaMs ? <>{horaPe(e.salidaMs)}{limaStamp(e.salidaMs).slice(0, 10) !== f && <div style={s.muted}>{fechaPe(limaStamp(e.salidaMs).slice(0, 10))}</div>}</> : <button style={{ ...s.btn(), padding: "4px 8px" }} onClick={() => salida(e)}>Marcar salida</button>}</td>
                   <td style={c}><div style={s.muted}>{duracion(e, ahora)}</div><span style={s.tag("#f3f4f6")}>{pcNombre(e.pc)}</span>
                     {!e.salidaMs && <button style={{ ...s.btn("secondary"), display: "block", padding: "3px 8px", marginTop: 4 }} onClick={() => setMover(e)}>Transición</button>}
@@ -115,7 +124,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
       </div>
       {nuevo && <Modal s={s} title="Registrar ingreso" onClose={() => setNuevo(false)}><IngresarPanel data={data} user={user} s={s} showToast={showToast} onNuevo={onNuevo} onClose={() => setNuevo(false)} /></Modal>}
       {mover && <Transicion e={mover} data={data} user={user} s={s} showToast={showToast} onClose={() => setMover(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === mover.id ? { ...x, ...c } : x)))} />}
-      {edit && <EditarIngreso e={edit} data={data} s={s} showToast={showToast} onClose={() => setEdit(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === edit.id ? { ...x, ...c } : x)))} />}
+      {edit && <EditarIngreso e={edit} data={data} user={user} s={s} showToast={showToast} onClose={() => setEdit(null)} onSaved={(c) => setLista((l) => l.map((x) => (x.id === edit.id ? { ...x, ...c } : x)))} />}
     </div>
   );
 }

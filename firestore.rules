@@ -19,12 +19,26 @@ service cloud.firestore {
       // Ingresos: se crean y se leen; solo se puede editar el comentario; nunca se borran
       allow read: if request.auth != null && col.matches('cyber_[a-z0-9]+_ingresos');
       allow create: if request.auth != null && col.matches('cyber_[a-z0-9]+_ingresos')
-        && request.resource.data.keys().hasOnly(['clienteId','dni','nombres','apodo','comentario','ts','dia','n','usuario','userId'])
-        && request.resource.data.ts == request.time            // la hora la pone el servidor
+        && request.resource.data.keys().hasOnly(['clienteId','dni','nombres','apellidos','tipoDoc','apodo','pc','comentario','ts','dia','n','usuario','userId'])
+        && request.resource.data.ts == request.time 
+        && request.resource.data.pc is int && request.resource.data.pc >= 1 && request.resource.data.pc <= 33           // la hora la pone el servidor
         && request.resource.data.comentario.size() <= 500;
+      // Corregir PC o comentario, completar un anónimo, o marcar la salida (una sola vez, hora del servidor)
       allow update: if request.auth != null && col.matches('cyber_[a-z0-9]+_ingresos')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentario'])
-        && request.resource.data.comentario.size() <= 500;
+        && (
+          ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentario','pc','cambios','ts','dia','ajustes'])
+            || (resource.data.clienteId == 'anonimo'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentario','pc','cambios','ts','dia','ajustes','clienteId','dni','nombres','apellidos','tipoDoc','apodo','n'])))
+            && request.resource.data.pc is int && request.resource.data.pc >= 0 && request.resource.data.pc <= 33
+            && request.resource.data.comentario.size() <= 500
+            // La hora corregida no puede ser futura y siempre deja constancia
+            && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ts','dia'])
+              || (request.resource.data.ts is timestamp && request.resource.data.ts <= request.time
+                && request.resource.data.diff(resource.data).affectedKeys().hasAny(['ajustes']))))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['salida','salidaPor'])
+            && !('salida' in resource.data)
+            && request.resource.data.salida == request.time)
+        );
       allow delete: if false;
     }
   }

@@ -16,7 +16,7 @@ export default function Aire({ data, user, s, showToast }) {
         onDrop={(ev) => { ev.preventDefault(); setEncima(false); mover(data, user, showToast, ev.dataTransfer.getData("text/plain"), 0); }}
         style={{ position: "fixed", right: 16, bottom: 16, zIndex: 900, width: min ? "auto" : 260, maxWidth: "90vw", background: encima ? "#eef2ff" : "#fff", border: "2px dashed #6366f1", borderRadius: 12, padding: 10, boxShadow: "0 8px 24px rgba(0,0,0,.15)" }}>
         <button onClick={() => setMin(!min)} aria-expanded={!min} style={{ display: "flex", justifyContent: "space-between", gap: 12, width: "100%", border: "none", background: "none", fontWeight: 700, cursor: "pointer" }}>
-          <span>En el aire ({aire.length})</span><span>{min ? "▲" : "▼"}</span>
+          <span>State ({aire.length})</span><span>{min ? "▲" : "▼"}</span>
         </button>
         {!min && (
           <div style={{ maxHeight: 180, overflowY: "auto", marginTop: 8 }}>

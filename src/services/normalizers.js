@@ -22,10 +22,19 @@ export async function sha256(str) {
 }
 export const hashPin = (userId, pin) => sha256(`cyber:${userId}:${pin}`);
 
+export const TIPOS_DOC = {
+  DNI: ["DNI", /^\d{8}$/, "8 números"],
+  CE: ["Carné de extranjería", /^[A-Z0-9]{8,12}$/, "8 a 12 caracteres"],
+  Pasaporte: ["Pasaporte", /^[A-Z0-9]{6,12}$/, "6 a 12 letras o números"],
+  Otro: ["Otro", /^[A-Z0-9]{5,15}$/, "5 a 15 letras o números"],
+};
+export const tipoDe = (c) => c.tipoDoc || (!c.dni || /^\d{8}$/.test(c.dni) ? "DNI" : "Otro");
+
 export function normalizarCliente(f) {
   return {
     nombres: clean(f.nombres).slice(0, 80),
     apellidos: clean(f.apellidos).slice(0, 80),
+    tipoDoc: tipoDe(f),
     dni: String(f.dni || "").replace(/\s/g, "").toUpperCase(),
     apodo: clean(f.apodo).slice(0, 40),
     categoriaId: String(f.categoriaId || ""),
@@ -34,7 +43,7 @@ export function normalizarCliente(f) {
 
 export function validarCliente(c) {
   if (!c.nombres || !c.apellidos) throw new Error("Escribe nombres y apellidos");
-  if (c.dni ? !/^(\d{8,9}|(?=.*[A-Z])[A-Z0-9]{6,12})$/.test(c.dni) : REQUIRE_DNI) throw new Error("Escribe un DNI (8 números) u otro documento válido");
+  if (c.dni ? !(TIPOS_DOC[c.tipoDoc] || TIPOS_DOC.Otro)[1].test(c.dni) : REQUIRE_DNI) throw new Error(`Revisa el número de ${(TIPOS_DOC[c.tipoDoc] || TIPOS_DOC.Otro)[0]}`);
   if (c.apodo && !keyOf(c.apodo)) throw new Error("Apodo no válido");
   if (c.apodo && keyOf(c.apodo) === keyOf(nom(c))) throw new Error("El apodo no puede ser igual al nombre");
 }
@@ -58,12 +67,13 @@ export function conflictoCliente(lista, c, selfId) {
 }
 
 export const normalizeCliente = (r) => ({
+  tipoDoc: tipoDe(r),
   id: String(r.id), nombres: r.nombres || "", apellidos: r.apellidos || "", dni: r.dni || "",
   apodo: r.apodo || "", categoriaId: r.categoriaId || "", foto: r.foto || "",
 });
 export const normalizeIngreso = (r) => ({
   ...r, dni: r.dni || "", apodo: r.apodo || "", comentario: r.comentario || "",
-  n: Number(r.n) || 1, apellidos: r.apellidos || "", salidaMs: r.salida && r.salida.toMillis ? r.salida.toMillis() : null, tsMs: r.ts && r.ts.toMillis ? r.ts.toMillis() : Date.now(),
+  n: Number(r.n) || 1, tipoDoc: r.tipoDoc || (r.dni ? tipoDe(r) : ""), apellidos: r.apellidos || "", salidaMs: r.salida && r.salida.toMillis ? r.salida.toMillis() : null, tsMs: r.ts && r.ts.toMillis ? r.ts.toMillis() : Date.now(),
 });
 // El ingreso guarda SOLO estos datos del cliente (ahorro de datos): no arrastra foto ni el resto.
-export const copiaParaIngreso = (c) => ({ clienteId: c.id, dni: c.dni || "", nombres: c.nombres, apellidos: c.apellidos || "", apodo: c.apodo || "" });
+export const copiaParaIngreso = (c) => ({ clienteId: c.id, dni: c.dni || "", nombres: c.nombres, apellidos: c.apellidos || "", tipoDoc: c.dni ? tipoDe(c) : "", apodo: c.apodo || "" });

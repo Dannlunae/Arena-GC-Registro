@@ -1,9 +1,9 @@
 import {
-  doc, collection, getDoc, getDocs, updateDoc, runTransaction, serverTimestamp, increment,
+  doc, collection, getDoc, getDocs, updateDoc, runTransaction, serverTimestamp, Timestamp, increment,
   query, where, orderBy, limit, onSnapshot,
 } from "firebase/firestore";
 import { db, authReady } from "../firebase";
-import { asArray, conflictoCliente, dayKeyOf, copiaParaIngreso, normalizeCliente, normalizeIngreso } from "./normalizers";
+import { asArray, conflictoCliente, limaStamp, dayKeyOf, copiaParaIngreso, normalizeCliente, normalizeIngreso } from "./normalizers";
 
 const newId = (p) => `${p}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const MAX_CLIENTES = 5000; // la lista vive en un solo documento (límite de Firestore: 1 MB)
@@ -35,6 +35,34 @@ export const FS = (localId) => {
   const diaRef = (k) => doc(db, `${root}_ingresos_dias`, k);
   const toIng = (d) => normalizeIngreso({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) });
   const ordenar = (l) => l.sort((a, b) => b.tsMs - a.tsMs);
+
+  const ingresoRef = (id) => doc(db, `${root}_ingresos`, id);
+  const paso = (de, a, user) => {
+    const hora = new Date().toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const nombre = (n) => (n ? `PC ${n}` : "State");
+    return `${nombre(de)} → ${nombre(a)} · ${hora} · ${user.name}`;
+  };
+  // Lee quién ocupa la PC y si el cliente ya está dentro. Devuelve las escrituras pendientes.
+  const revisar = async (tx, { pc, clienteId, id, desplazadoId }) => {
+    const ocu = ref("ocupacion");
+    const o = (await tx.get(ocu)).data() || {};
+    const leer = async (x) => (x && x !== id ? (await tx.get(ingresoRef(x))).data() : null);
+    const enPc = pc ? o.pcs?.[pc] : null;
+    const otro = await leer(enPc);
+    if (otro && !otro.salida && otro.pc === pc && enPc !== desplazadoId) throw new Error(`La PC ${pc} acaba de ser ocupada por ${otro.nombres}`);
+    if (clienteId && clienteId !== "anonimo") {
+      const previo = await leer(o.clientes?.[clienteId]);
+      if (previo && !previo.salida) throw new Error("Ese cliente ya tiene un ingreso sin salida");
+    }
+    const movido = await leer(desplazadoId);
+    return (user) => {
+      if (movido && !movido.salida && movido.pc === pc) tx.update(ingresoRef(desplazadoId), { pc: 0, cambios: [...(movido.cambios || []), paso(pc, 0, user)] });
+      const nuevo = {};
+      if (pc) nuevo.pcs = { [pc]: id };
+      if (clienteId && clienteId !== "anonimo") nuevo.clientes = { [clienteId]: id };
+      tx.set(ocu, nuevo, { merge: true });
+    };
+  };
 
   return {
     _localId: localId,
@@ -85,55 +113,69 @@ export const FS = (localId) => {
 
     // El ingreso guarda solo dni, nombres y apodo + hora del servidor. El contador del día
     // («n.º 2 del día») vive en el resumen del día, no en el cliente.
-    async registrarIngreso(cliente, comentario, user, pc) {
+    async registrarIngreso(cliente, comentario, user, pc, desplazadoId) {
       if (!pc) throw new Error("Elige una PC");
       await authReady;
       const dia = dayKeyOf(Date.now());
       const iref = doc(ingresosCol()), dref = diaRef(dia);
       return runTransaction(db, async (tx) => {
         const ds = await tx.get(dref);
+        const libre = await revisar(tx, { pc, clienteId: cliente.id, id: iref.id, desplazadoId });
         const n = cliente.id === "anonimo" ? 1 : ((ds.exists() && ds.data().porCliente && ds.data().porCliente[cliente.id]) || 0) + 1;
+        libre(user);
         tx.set(iref, { ...copiaParaIngreso(cliente), pc, comentario: String(comentario || "").trim().slice(0, 500),
           ts: serverTimestamp(), dia, n, usuario: user.name, userId: user.userId });
         tx.set(dref, { dia, total: increment(1), porCliente: { [cliente.id]: increment(1) } }, { merge: true });
         return { n };
       });
     },
-    async editarIngreso(id, { pc, comentario, cliente }) {
+    async transicion(id, pc, user, desplazadoId) {
       await authReady;
-      const iref = doc(db, `${root}_ingresos`, id);
+      const iref = ingresoRef(id);
       return runTransaction(db, async (tx) => {
-        const actual = (await tx.get(iref)).data();
-        const cambios = { pc, comentario: String(comentario || "").trim().slice(0, 500) };
-        if (cliente) {
-          if (actual.clienteId !== "anonimo") throw new Error("Este ingreso ya fue completado");
-          const dref = diaRef(actual.dia), ds = await tx.get(dref);
-          const n = ((ds.exists() && ds.data().porCliente?.[cliente.id]) || 0) + 1;
-          Object.assign(cambios, copiaParaIngreso(cliente), { n });
-          tx.set(dref, { porCliente: { anonimo: increment(-1), [cliente.id]: increment(1) } }, { merge: true });
-        }
+        const a = (await tx.get(iref)).data();
+        if (a.salida) throw new Error("Ese cliente ya salió");
+        const libre = await revisar(tx, { pc, id, desplazadoId });
+        const cambios = { pc, cambios: [...(a.cambios || []), paso(a.pc, pc, user)] };
+        libre(user);
         tx.update(iref, cambios);
         return cambios;
+      });
+    },
+    async editarIngreso(id, { pc, comentario, cliente, user, ingresoMs }) {
+      await authReady;
+      const iref = ingresoRef(id);
+      return runTransaction(db, async (tx) => {
+        const a = (await tx.get(iref)).data();
+        const cambios = { comentario: String(comentario || "").trim().slice(0, 500) };
+        const cambiaPc = pc !== undefined && pc !== a.pc;
+        if (cliente && a.clienteId !== "anonimo") throw new Error("Este ingreso ya fue completado");
+        const nuevoDia = ingresoMs ? dayKeyOf(ingresoMs) : a.dia;
+        if (ingresoMs && ingresoMs > Date.now()) throw new Error("La hora de ingreso no puede ser futura");
+        if (ingresoMs && a.salida && ingresoMs > a.salida.toMillis()) throw new Error("El ingreso no puede ser posterior a la salida");
+        const dref = diaRef(nuevoDia), ds = cliente ? await tx.get(dref) : null;
+        const libre = a.salida ? null : await revisar(tx, { pc: cambiaPc ? pc : 0, clienteId: cliente?.id, id });
+        if (cambiaPc) Object.assign(cambios, { pc, cambios: [...(a.cambios || []), paso(a.pc, pc, user)] });
+        if (cliente) Object.assign(cambios, copiaParaIngreso(cliente), { n: ((ds.exists() && ds.data().porCliente?.[cliente.id]) || 0) + 1 });
+        if (libre) libre(user);
+        if (ingresoMs) {
+          const antes = limaStamp(a.ts.toMillis()).slice(0, 16), despues = limaStamp(ingresoMs).slice(0, 16);
+          Object.assign(cambios, { ts: Timestamp.fromMillis(ingresoMs), dia: nuevoDia, ajustes: [...(a.ajustes || []), `Ingreso ${antes} → ${despues} · ${user.name}`] });
+        }
+        const quien = cliente ? cliente.id : a.clienteId;
+        if (nuevoDia !== a.dia) {
+          tx.set(diaRef(a.dia), { dia: a.dia, total: increment(-1), porCliente: { [a.clienteId]: increment(-1) } }, { merge: true });
+          tx.set(dref, { dia: nuevoDia, total: increment(1), porCliente: { [quien]: increment(1) } }, { merge: true });
+        } else if (quien !== a.clienteId) {
+          tx.set(dref, { porCliente: { [a.clienteId]: increment(-1), [quien]: increment(1) } }, { merge: true });
+        }
+        tx.update(iref, cambios);
+        return ingresoMs ? { ...cambios, tsMs: ingresoMs } : cambios;
       });
     },
     async marcarSalida(id, user) {
       await authReady;
       await updateDoc(doc(db, `${root}_ingresos`, id), { salida: serverTimestamp(), salidaPor: user.name });
-    },
-    async transicion(id, pc, user, desplazadoId) {
-      await authReady;
-      const hora = new Date().toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-      const nombre = (n) => (n ? `PC ${n}` : "aire");
-      const ids = [id, desplazadoId].filter(Boolean);
-      return runTransaction(db, async (tx) => {
-        const refs = ids.map((x) => doc(db, `${root}_ingresos`, x));
-        const docs = [];
-        for (const r of refs) docs.push((await tx.get(r)).data());
-        if (docs.some((d) => d.salida)) throw new Error("Ese cliente ya salió");
-        const cambios = docs.map((d, i) => { const destino = i ? 0 : pc; return { pc: destino, cambios: [...(d.cambios || []), `${nombre(d.pc)} → ${nombre(destino)} · ${hora} · ${user.name}`] }; });
-        refs.forEach((r, i) => tx.update(r, cambios[i]));
-        return cambios[0];
-      });
     },
     watchPlano: (cb, err) => listen(ref("plano"), (s) => cb(s.exists() ? asArray(s.data().list) : []), err),
     guardarPlano: (list) => mutateList(ref("plano"), () => list),

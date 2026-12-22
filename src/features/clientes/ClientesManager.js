@@ -1,10 +1,11 @@
+import ClienteForm from "./ClienteForm";
 import { useState, useMemo, useEffect } from "react";
 import { Avatar, Modal, ConfirmModal } from "../common/Common";
 import { norm, porNombre, normalizarCliente, validarCliente, nom } from "../../services/normalizers";
 import { subirArchivo, borrarArchivo, urlArchivo } from "../../services/files";
 import { FOTOS_ACTIVAS } from "../../constants";
 
-const VACIO = { nombres: "", apellidos: "", dni: "", apodo: "", categoriaId: "" };
+const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaId: "" };
 
 export function PhotoViewer({ s, localId, c, onClose }) {
   const [url, setUrl] = useState(null), [err, setErr] = useState("");
@@ -84,7 +85,7 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
             <Avatar c={c} onClick={() => onVer(c)} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800 }}>{c.nombres} {c.apellidos} {c.apodo && <span style={s.muted}>«{c.apodo}»</span>}</div>
-              <div style={s.muted}>{c.dni ? `DNI ${c.dni}` : "sin DNI"} {catName(c.categoriaId) && <span style={s.tag("#f3f4f6", "#6b7280")}>{catName(c.categoriaId)}</span>}</div>
+              <div style={s.muted}>{c.dni ? `${c.tipoDoc} ${c.dni}` : "sin documento"} {catName(c.categoriaId) && <span style={s.tag("#f3f4f6", "#6b7280")}>{catName(c.categoriaId)}</span>}</div>
             </div>
             <button style={s.btn("secondary")} onClick={() => abrir(c)}>Editar</button>
           </div>
@@ -95,14 +96,7 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
       {form && (
         <Modal s={s} onClose={() => setForm(null)} title={form.id ? "EDITAR CLIENTE" : "NUEVO CLIENTE"}>
           <div style={{ display: "grid", gap: 8 }}>
-            <input style={s.input} placeholder="Nombres" maxLength={80} value={form.nombres} onChange={set("nombres")} autoFocus />
-            <input style={s.input} placeholder="Apellidos" maxLength={80} value={form.apellidos} onChange={set("apellidos")} />
-            <input style={s.input} placeholder="DNI u otro documento (obligatorio)" maxLength={12} value={form.dni} onChange={set("dni")} />
-            <input style={s.input} placeholder="Apodo (opcional)" maxLength={40} value={form.apodo} onChange={set("apodo")} />
-            <select style={s.input} value={form.categoriaId} onChange={set("categoriaId")}>
-              <option value="">Sin categoría</option>
-              {categorias.map((k) => <option key={k.id} value={k.id}>{k.nombre}</option>)}
-            </select>
+            <ClienteForm form={form} setForm={setForm} categorias={categorias} s={s} />
             {FOTOS_ACTIVAS ? (
               <>
               <div style={s.muted}>Foto (JPG) o PDF, opcional · máx. 8 MB</div>

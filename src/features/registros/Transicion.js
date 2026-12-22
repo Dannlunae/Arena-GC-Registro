@@ -14,14 +14,14 @@ export default function Transicion({ e, data, user, s, showToast, onSaved, onClo
     catch (err) { showToast(err.message || "No se pudo completar", true); setBusy(false); }
   };
   const mover = (pc, otro) => {
-    if (otro && !window.confirm(`${otro.nombres} está en ${pcNombre(pc)}. ¿Pasarlo al aire y ocupar la PC?`)) return;
+    if (otro && !window.confirm(`${otro.nombres} está en ${pcNombre(pc)}. ¿Pasarlo a State y ocupar la PC?`)) return;
     hacer(() => data.fs.transicion(e.id, pc, user, otro?.id), `${e.nombres}: ${pcNombre(pc)}`);
   };
   return (
     <Modal s={s} title={`${e.nombres} · ${pcNombre(e.pc)}`} onClose={onClose}>
       <div style={s.muted}>Tiempo de uso: {duracion(e, ahora)}</div>
       <div style={{ ...s.row, margin: "12px 0" }}>
-        <button style={s.btn("secondary")} disabled={busy || e.pc === 0} onClick={() => mover(0)}>Dejar en el aire</button>
+        <button style={s.btn("secondary")} disabled={busy || e.pc === 0} onClick={() => mover(0)}>Pasar a State</button>
         <button style={s.btn()} disabled={busy} onClick={() => hacer(async () => { await data.fs.marcarSalida(e.id, user); return { salidaMs: Date.now(), salidaPor: user.name }; }, "Salida registrada")}>Marcar salida</button>
       </div>
       <b>Transición a</b>

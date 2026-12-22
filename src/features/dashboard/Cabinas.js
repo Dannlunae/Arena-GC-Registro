@@ -38,7 +38,7 @@ export default function Cabinas({ data, user, s, showToast }) {
   return (
     <div style={s.card}>
       <div style={s.row}>
-        <div><b>Plano del local</b><div style={s.muted}>{borrador ? "Arrastra cada PC a su lugar real." : "Arrastra un cliente a otra PC o al panel «En el aire»."}</div></div>
+        <div><b>Plano del local</b><div style={s.muted}>{borrador ? "Arrastra cada PC a su lugar real." : "Arrastra un cliente a otra PC o al panel «State»."}</div></div>
         {user.isAdmin && (borrador
           ? <div style={{ display: "flex", gap: 6 }}><button style={s.btn("secondary")} onClick={() => setBorrador(null)}>Cancelar</button><button style={s.btn()} onClick={guardar}>Guardar plano</button></div>
           : <button style={s.btn("secondary")} onClick={() => setBorrador((pcs || []).map((p) => pos(p.id)))}>Editar plano</button>)}
