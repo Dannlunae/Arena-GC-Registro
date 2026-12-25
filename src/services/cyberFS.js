@@ -205,6 +205,7 @@ export const FS = (localId) => {
     watchDia: (dia, cb, err) => listen(query(ingresosCol(), where("dia", "==", dia)), (s) => cb(ordenar(s.docs.map(toIng))), err),
     watchDiaResumen: (dia, cb, err) => listen(diaRef(dia), (s) => cb(s.exists() ? s.data() : null), err),
     async getDia(dia) { await authReady; return ordenar((await getDocs(query(ingresosCol(), where("dia", "==", dia)))).docs.map(toIng)); },
+    async getRango(desde, hasta) { await authReady; return ordenar((await getDocs(query(ingresosCol(), where("dia", ">=", desde), where("dia", "<=", hasta)))).docs.map(toIng)); },
     async getPorDni(dni) { await authReady; return ordenar((await getDocs(query(ingresosCol(), where("dni", "==", dni), limit(500)))).docs.map(toIng)); },
     async getDias() { await authReady; return (await getDocs(query(diasCol(), orderBy("dia", "desc"), limit(31)))).docs.map((d) => ({ dia: d.id, total: d.data().total || 0 })); },
   };
