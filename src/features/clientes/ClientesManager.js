@@ -5,7 +5,7 @@ import { norm, porNombre, normalizarCliente, validarCliente, nom } from "../../s
 import { subirArchivo, borrarArchivo, urlArchivo } from "../../services/files";
 import { FOTOS_ACTIVAS } from "../../constants";
 
-const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaId: "" };
+const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaIds: [] };
 
 export function PhotoViewer({ s, localId, c, onClose }) {
   const [url, setUrl] = useState(null), [err, setErr] = useState("");
@@ -30,6 +30,7 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
   const [quitar, setQuitar] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [cat, setCat] = useState(null); // categoría desplegada
 
   useEffect(() => { // viene desde «Ingresar» con lo que se buscó
     if (typeof nuevoPre !== "string") return;
@@ -73,6 +74,8 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
   return (
     <div>
       <div style={s.title}>CLIENTES</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16, alignItems: "start" }}>
+      <div style={{ minWidth: 0 }}>
       <div style={s.card}>
         <div style={s.row}>
           <input style={{ ...s.input, flex: 1, minWidth: 180 }} placeholder="Buscar por DNI, nombre o apodo…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -85,12 +88,30 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
             <Avatar c={c} onClick={() => onVer(c)} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800 }}>{c.nombres} {c.apellidos} {c.apodo && <span style={s.muted}>«{c.apodo}»</span>}</div>
-              <div style={s.muted}>{c.dni ? `${c.tipoDoc} ${c.dni}` : "sin documento"} {catName(c.categoriaId) && <span style={s.tag("#f3f4f6", "#6b7280")}>{catName(c.categoriaId)}</span>}</div>
+              <div style={s.muted}>{c.dni ? `${c.tipoDoc} ${c.dni}` : "sin documento"} {c.categoriaIds.filter(catName).map((id) => <span key={id} style={{ ...s.tag("#f3f4f6", "#6b7280"), marginRight: 4 }}>{catName(id)}</span>)}</div>
             </div>
             <button style={s.btn("secondary")} onClick={() => abrir(c)}>Editar</button>
           </div>
         ))}
         {!lista.length && <div style={s.muted}>Sin clientes.</div>}
+      </div>
+      </div>
+      <div style={{ ...s.card, maxHeight: "75vh", overflowY: "auto" }}>
+        <b>Clasificación por categoría</b>
+        {[...categorias, { id: "", nombre: "Sin categoría" }].map((k) => {
+          const miembros = clientes.filter((c) => (k.id ? c.categoriaIds.includes(k.id) : !c.categoriaIds.some(catName))).sort(porNombre);
+          const abierta = cat === k.id;
+          return (
+            <div key={k.id} style={{ borderBottom: "1px solid #e5e7eb" }}>
+              <button aria-expanded={abierta} onClick={() => setCat(abierta ? null : k.id)} style={{ display: "flex", justifyContent: "space-between", width: "100%", border: "none", background: "none", padding: "10px 0", cursor: "pointer", fontWeight: 600 }}>
+                <span>{abierta ? "▼" : "▶"} {k.nombre}</span><span style={s.tag("#eef2ff", "#4338ca")}>{miembros.length}</span>
+              </button>
+              {abierta && miembros.map((c) => <button key={c.id} onClick={() => abrir(c)} style={{ ...s.btn("secondary"), display: "block", width: "100%", textAlign: "left", marginBottom: 4 }}>{c.nombres} {c.apellidos}</button>)}
+              {abierta && !miembros.length && <div style={{ ...s.muted, paddingBottom: 8 }}>Sin clientes.</div>}
+            </div>
+          );
+        })}
+      </div>
       </div>
 
       {form && (

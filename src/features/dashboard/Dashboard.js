@@ -17,8 +17,8 @@ export default function Dashboard({ data, user, s, showToast, isMobile }) {
   const max = Math.max(1, ...serie.map((d) => d.n));
   const x = (i) => 10 + i * 30, y = (n) => 130 - (n / max) * 115;
   const semana = serie.slice(-7).reduce((a, d) => a + d.n, 0);
-  const cats = [...categorias.map((k) => [k.nombre, clientes.filter((c) => c.categoriaId === k.id).length]),
-    ["Sin categoría", clientes.filter((c) => !categorias.some((k) => k.id === c.categoriaId)).length]];
+  const cats = [...categorias.map((k) => [k.nombre, clientes.filter((c) => c.categoriaIds.includes(k.id)).length]),
+    ["Sin categoría", clientes.filter((c) => !categorias.some((k) => c.categoriaIds.includes(k.id))).length]];
   const ultimos = [...ingresosHoy].sort((a, b) => b.tsMs - a.tsMs).slice(0, 5);
   const grid = (cols) => ({ display: "grid", gridTemplateColumns: isMobile ? "1fr" : cols, gap: 16, marginBottom: 16 });
   const card = { ...s.card, marginBottom: 0, minWidth: 0 };

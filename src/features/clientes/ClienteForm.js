@@ -18,18 +18,21 @@ export default function ClienteForm({ form, setForm, categorias, s }) {
           ))}
         </div>
       </div>
-      <div>{campo("dni", `Número de ${TIPOS_DOC[tipo][0]} *`, 15, { inputMode: tipo === "DNI" ? "numeric" : "text", autoFocus: true })}
+      {tipo === "SinDoc" ? <div style={s.muted}>Se registrará solo con nombres y apellidos. Podrás añadir el documento después.</div> : <div>{campo("dni", `Número de ${TIPOS_DOC[tipo][0]} *`, 15, { inputMode: tipo === "DNI" ? "numeric" : "text", autoFocus: true })}
         <div style={{ ...s.muted, color: form.dni && !regla.test(form.dni.toUpperCase()) ? "#b91c1c" : "#6b7280" }}>{ayuda}</div>
-      </div>
+      </div>}
       {campo("nombres", "Nombres *", 80)}
       {campo("apellidos", "Apellidos *", 80)}
       {campo("apodo", "Apodo (opcional)", 40)}
-      <label style={{ fontSize: 12, fontWeight: 600 }}>Categoría
-        <select style={{ ...s.input, marginTop: 4 }} value={form.categoriaId} onChange={(e) => setForm((f) => ({ ...f, categoriaId: e.target.value }))}>
-          <option value="">Sin categoría</option>
-          {categorias.map((k) => <option key={k.id} value={k.id}>{k.nombre}</option>)}
-        </select>
-      </label>
+      <div style={{ fontSize: 12, fontWeight: 600 }}>Categorías (puedes elegir varias)
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+          {categorias.map((k) => {
+            const ids = form.categoriaIds || [], on = ids.includes(k.id);
+            return <button key={k.id} type="button" aria-pressed={on} style={{ ...s.btn(on ? "primary" : "secondary"), borderRadius: 999, padding: "6px 12px" }} onClick={() => setForm((f) => ({ ...f, categoriaIds: on ? ids.filter((x) => x !== k.id) : [...ids, k.id] }))}>{on ? "✓ " : ""}{k.nombre}</button>;
+          })}
+          {!categorias.length && <span style={s.muted}>Crea categorías en el menú Categorías.</span>}
+        </div>
+      </div>
     </div>
   );
 }

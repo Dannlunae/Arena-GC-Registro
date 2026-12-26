@@ -70,7 +70,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
         const d = limaStamp(e.tsMs).slice(0, 10);
         const lista = (porDia[d] = porDia[d] || []);
         const pcInicial = e.cambios && e.cambios.length ? e.cambios[0].split(" → ")[0].replace(/^PC (\d)$/, "PC 0$1") : pcNombre(e.pc);
-        lista.push([lista.length + 1, fechaPe(d), e.tipoDoc && e.tipoDoc !== "DNI" ? `${e.tipoDoc} ${e.dni}` : e.dni, completoNombre(e), horaPe(e.tsMs), horaPe(e.salidaMs), pcInicial]);
+        lista.push([lista.length + 1, fechaPe(d), e.tipoDoc && e.tipoDoc !== "DNI" ? `${e.tipoDoc} ${e.dni}` : e.dni || (e.clienteId === "anonimo" ? "" : "Sin documento"), completoNombre(e), horaPe(e.tsMs), horaPe(e.salidaMs), pcInicial]);
       });
       const dias = Object.keys(porDia).sort().map((d) => ({ dia: d, filas: porDia[d] }));
       const planas = dias.flatMap((d) => d.filas);

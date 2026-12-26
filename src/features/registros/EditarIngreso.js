@@ -5,7 +5,7 @@ import { PCS, pcNombre } from "../pcs/pcs";
 import { limaStamp, normalizarCliente, validarCliente } from "../../services/normalizers";
 import ClienteForm from "../clientes/ClienteForm";
 
-const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaId: "" };
+const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaIds: [] };
 
 export default function EditarIngreso({ e, data, user, s, showToast, onSaved, onClose }) {
   const [pc, setPc] = useState(e.pc ?? "");
