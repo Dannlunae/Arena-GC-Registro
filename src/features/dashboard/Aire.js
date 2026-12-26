@@ -6,7 +6,7 @@ import { mover } from "./mover";
 
 export default function Aire({ data, user, s, showToast }) {
   const ahora = useAhora();
-  const [min, setMin] = useState(false);
+  const [min, setMin] = useState(true); // cerrado al inicio para no tapar la pantalla
   const [sel, setSel] = useState(null);
   const aire = data.activos.filter((e) => e.pc === 0);
   const actual = sel && data.activos.find((e) => e.id === sel);

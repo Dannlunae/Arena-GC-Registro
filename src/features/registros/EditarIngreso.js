@@ -1,7 +1,8 @@
+import SelectorCliente from "../clientes/SelectorCliente";
 import { useState } from "react";
 import { Modal } from "../common/Common";
 import { PCS, pcNombre } from "../pcs/pcs";
-import { porNombre, norm, limaStamp, normalizarCliente, validarCliente } from "../../services/normalizers";
+import { limaStamp, normalizarCliente, validarCliente } from "../../services/normalizers";
 import ClienteForm from "../clientes/ClienteForm";
 
 const VACIO = { nombres: "", apellidos: "", dni: "", tipoDoc: "DNI", apodo: "", categoriaId: "" };
@@ -11,12 +12,9 @@ export default function EditarIngreso({ e, data, user, s, showToast, onSaved, on
   const original = limaStamp(e.tsMs).slice(0, 16).replace(" ", "T");
   const [hora, setHora] = useState(original);
   const [cm, setCm] = useState(e.comentario);
-  const [q, setQ] = useState("");
   const [cliente, setCliente] = useState(null);
   const [nuevo, setNuevo] = useState(null);
   const [busy, setBusy] = useState(false);
-  const k = norm(q);
-  const lista = k ? data.clientes.filter((c) => norm(`${c.nombres} ${c.apellidos} ${c.apodo} ${c.dni}`).includes(k)).sort(porNombre).slice(0, 8) : [];
   const ocupada = (n) => data.activos.some((x) => x.pc === n && x.id !== e.id);
 
   const guardar = async () => {
@@ -43,9 +41,7 @@ export default function EditarIngreso({ e, data, user, s, showToast, onSaved, on
           </>
         ) : (
           <>
-            <input style={s.input} placeholder="Escribe el nombre o documento del cliente" value={q} onChange={(ev) => { setQ(ev.target.value); setCliente(null); }} />
-            {!cliente && lista.map((c) => <button key={c.id} style={{ ...s.btn("secondary"), textAlign: "left" }} onClick={() => { setCliente(c); setQ(`${c.nombres} ${c.apellidos}`); }}>{c.nombres} {c.apellidos} · {c.tipoDoc} {c.dni}</button>)}
-            <button style={s.btn("secondary")} onClick={() => setNuevo({ ...VACIO, nombres: q })}>+ Es un cliente nuevo</button>
+            <SelectorCliente data={data} s={s} valor={cliente} onElegir={(c) => setCliente(c.id === "anonimo" ? null : c)} onNuevo={(q) => setNuevo({ ...VACIO, nombres: q })} />
           </>
         ))}
         <label style={{ fontSize: 12, fontWeight: 600 }}>Fecha y hora de ingreso (Perú)

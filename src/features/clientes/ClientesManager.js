@@ -79,7 +79,7 @@ export default function ClientesManager({ data, user, s, showToast, nuevoPre, on
           <button style={s.btn()} onClick={() => abrir(null)}>+ Nuevo cliente</button>
         </div>
       </div>
-      <div style={s.card}>
+      <div style={{ ...s.card, maxHeight: "60vh", overflowY: "scroll" }}>
         {lista.map((c) => (
           <div key={c.id} style={{ ...s.row, flexWrap: "nowrap", padding: "8px 0", borderBottom: "1px solid #e5e7eb" }}>
             <Avatar c={c} onClick={() => onVer(c)} />

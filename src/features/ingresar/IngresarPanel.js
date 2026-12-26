@@ -1,26 +1,17 @@
-import { useState, useMemo, useRef } from "react";
+import SelectorCliente from "../clientes/SelectorCliente";
+import { useState } from "react";
 import { usePcs, pcNombre, tecnico } from "../pcs/pcs";
-import { norm, porNombre, limaStamp } from "../../services/normalizers";
-
-const ANONIMO = { id: "anonimo", nombres: "Anónimo", apellidos: "" };
+import { limaStamp } from "../../services/normalizers";
 
 export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClose, pcInicial }) {
-  const { clientes, categorias, resumenHoy, fs, loaded } = data;
+  const { fs } = data;
   const ocupadas = new Set(data.activos.map((e) => e.pc));
-  const [q, setQ] = useState("");
   const [cm, setCm] = useState("");
   const [sel, setSel] = useState(null);
   const [pc, setPc] = useState(pcInicial || 0);
   const { pcs } = usePcs(fs);
   const [seguir, setSeguir] = useState(false);
   const [busy, setBusy] = useState(false);
-  const ref = useRef(null);
-
-  const lista = useMemo(() => {
-    const k = norm(q);
-    return clientes.filter((c) => !k || norm(`${c.nombres} ${c.apellidos} ${c.apodo} ${c.dni}`).includes(k)).sort(porNombre).slice(0, 30);
-  }, [clientes, q]);
-  const catName = (id) => (categorias.find((k) => k.id === id) || {}).nombre || "";
 
   const registrar = async (c) => {
     if (busy || !pc) return;
@@ -30,29 +21,15 @@ export default function IngresarPanel({ data, user, s, showToast, onNuevo, onClo
     try {
       const r = await fs.registrarIngreso(c, cm, user, pc, otro?.id);
       showToast(`${c.nombres} registrado · ${limaStamp(Date.now()).slice(11)}${r.n > 1 ? ` (ingreso n.º ${r.n} hoy)` : ""}`);
-      if (seguir) { setSel(null); setQ(""); setCm(""); setPc(0); } else onClose();
+      if (seguir) { setSel(null); setCm(""); setPc(0); } else onClose();
     } catch (e) { showToast(e.message || "No se pudo registrar", true); }
     finally { setBusy(false); }
   };
-  const enter = (e) => { if (e.key !== "Enter") return; if (lista[0]) setSel(lista[0]); else if (q.trim()) onNuevo(q); };
-
   return (
     <div>
       <div style={s.muted}>Registra una visita sin salir de este formulario.</div>
       <div style={{ fontWeight: 600, margin: "14px 0 6px" }}>Cliente *</div>
-      <input ref={ref} autoFocus style={s.input} placeholder="Buscar por DNI, nombre o apodo" value={q} onChange={(e) => { setQ(e.target.value); setSel(null); }} onKeyDown={enter} />
-      <div style={{ border: s.line, borderRadius: 6, maxHeight: 170, overflowY: "auto", marginTop: 6 }}>
-        {!loaded && <div style={s.muted}>Cargando clientes…</div>}
-        <div onClick={() => setSel(ANONIMO)} style={{ padding: "7px 10px", cursor: "pointer", borderBottom: s.line, background: sel === ANONIMO ? "#eef2ff" : "#fff" }}><b>Anónimo</b><div style={s.muted}>Sin datos todavía; se completan después</div></div>
-        {lista.map((c) => (
-          <div key={c.id} onClick={() => setSel(c)} style={{ padding: "7px 10px", cursor: "pointer", background: sel && sel.id === c.id ? "#eef2ff" : "#fff" }}>
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{c.nombres} {c.apellidos}</div>
-            <div style={s.muted}>{c.dni ? `${c.tipoDoc} ${c.dni}` : "sin documento"}{data.activos.some((x) => x.clienteId === c.id) ? " · ya está dentro" : ""} · {c.apodo} {catName(c.categoriaId)}{resumenHoy?.porCliente?.[c.id] ? ` · hoy: ${resumenHoy.porCliente[c.id]}` : ""}</div>
-          </div>
-        ))}
-        {loaded && !lista.length && <button style={{ ...s.btn("secondary"), margin: 8 }} onClick={() => (onNuevo ? onNuevo(q) : showToast("Crea el cliente en Clientes o usa Anónimo", true))}>Crear cliente</button>}
-      </div>
-      <div style={{ ...s.muted, marginTop: 4 }}>Cliente: {sel ? `${sel.nombres} ${sel.apellidos}` : "Selecciona un cliente"}</div>
+      <SelectorCliente data={data} s={s} valor={sel} onElegir={setSel} onNuevo={onNuevo} />
       <div style={{ fontWeight: 600, margin: "14px 0 6px" }}>PC *</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(64px,1fr))", gap: 6, maxHeight: 130, overflowY: "auto" }}>
         {(pcs || []).map((p) => <button key={p.id} disabled={!p.habilitada} title={ocupadas.has(p.id) ? "En uso" : p.habilitada ? tecnico(p) : "Inhabilitada"} onClick={() => setPc(p.id)} style={{ ...s.btn(pc === p.id ? "primary" : "secondary"), padding: "6px 4px", opacity: p.habilitada ? 1 : 0.35, background: pc === p.id ? "#171717" : ocupadas.has(p.id) ? "#eef2ff" : "#fff", color: pc === p.id ? "#fff" : tecnico(p) === "Con falla" ? "#b91c1c" : "#374151" }}>{pcNombre(p.id)}</button>)}

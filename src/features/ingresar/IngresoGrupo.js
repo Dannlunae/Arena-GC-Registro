@@ -1,22 +1,20 @@
+import SelectorCliente, { ANONIMO } from "../clientes/SelectorCliente";
 import { useState } from "react";
 import { Modal } from "../common/Common";
 import { usePcs, pcNombre } from "../pcs/pcs";
-import { porNombre } from "../../services/normalizers";
 
 export default function IngresoGrupo({ data, user, s, showToast, onClose }) {
   const { pcs } = usePcs(data.fs);
   const [filas, setFilas] = useState([]); // [{ pc, clienteId, comentario }]
   const [busy, setBusy] = useState(false);
   const ocupadas = new Set(data.activos.map((e) => e.pc));
-  const dentro = new Set(data.activos.map((e) => e.clienteId));
-  const clientes = [...data.clientes].sort(porNombre);
   const alternar = (pc) => setFilas((l) => (l.some((f) => f.pc === pc) ? l.filter((f) => f.pc !== pc) : [...l, { pc, clienteId: "anonimo", comentario: "" }].sort((a, b) => a.pc - b.pc)));
   const cambiar = (pc, k, v) => setFilas((l) => l.map((f) => (f.pc === pc ? { ...f, [k]: v } : f)));
 
   const registrar = async () => {
     setBusy(true);
     try {
-      const items = filas.map((f) => ({ pc: f.pc, comentario: f.comentario, cliente: data.clientes.find((c) => c.id === f.clienteId) || { id: "anonimo", nombres: "Anónimo", apellidos: "" } }));
+      const items = filas.map((f) => ({ pc: f.pc, comentario: f.comentario, cliente: data.clientes.find((c) => c.id === f.clienteId) || ANONIMO }));
       await data.fs.registrarGrupo(items, user);
       showToast(`${items.length} ingresos registrados a la misma hora`); onClose();
     } catch (e) { showToast(e.message || "No se pudo registrar", true); setBusy(false); }
@@ -36,10 +34,8 @@ export default function IngresoGrupo({ data, user, s, showToast, onClose }) {
         {filas.map((f) => (
           <div key={f.pc} style={{ display: "grid", gap: 4, padding: "8px 0", borderBottom: s.line }}>
             <b>{pcNombre(f.pc)}</b>
-            <select style={s.input} value={f.clienteId} onChange={(e) => cambiar(f.pc, "clienteId", e.target.value)}>
-              <option value="anonimo">Anónimo (completar después)</option>
-              {clientes.filter((c) => !dentro.has(c.id) && !filas.some((x) => x.pc !== f.pc && x.clienteId === c.id)).map((c) => <option key={c.id} value={c.id}>{c.nombres} {c.apellidos} · {c.tipoDoc} {c.dni}</option>)}
-            </select>
+            <SelectorCliente data={data} s={s} valor={data.clientes.find((c) => c.id === f.clienteId) || ANONIMO} onElegir={(c) => cambiar(f.pc, "clienteId", c.id)}
+              excluir={new Set(filas.filter((x) => x.pc !== f.pc && x.clienteId !== "anonimo").map((x) => x.clienteId))} />
             <input style={s.input} placeholder="Comentario (opcional)" maxLength={500} value={f.comentario} onChange={(e) => cambiar(f.pc, "comentario", e.target.value)} />
           </div>
         ))}
