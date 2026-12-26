@@ -1,4 +1,4 @@
-// Arrastrar con mouse o dedo. En celular: mantener presionado, mover y soltar.
+// Arrastrar con mouse o dedo: mantener presionado (o mover el mouse), llevar y soltar.
 let activo = false;
 if (typeof window !== "undefined") window.addEventListener("touchmove", (e) => { if (activo) e.preventDefault(); }, { passive: false });
 
@@ -46,7 +46,7 @@ export function arrastrable(texto, soltar) {
       window.addEventListener("pointermove", mover);
       window.addEventListener("pointerup", terminar);
       window.addEventListener("pointercancel", terminar);
-      if (tactil) espera = setTimeout(() => levantar(x0, y0), 300);
+      espera = setTimeout(() => { if (!copia) levantar(x0, y0); }, 300); // mantener presionado, con mouse o dedo
     },
   };
 }
