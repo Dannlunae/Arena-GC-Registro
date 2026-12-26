@@ -5,6 +5,7 @@ import { useAhora, duracion } from "../common/tiempo";
 import Transicion from "../registros/Transicion";
 import IngresarPanel from "../ingresar/IngresarPanel";
 import IngresoGrupo from "../ingresar/IngresoGrupo";
+import { arrastrable, SIN_SELECCION } from "./arrastre";
 import { mover } from "./mover";
 
 // Posición inicial en % (cuadrícula de 7 columnas) hasta que se arme el plano real.
@@ -40,7 +41,7 @@ export default function Cabinas({ data, user, s, showToast }) {
   return (
     <div style={s.card}>
       <div style={s.row}>
-        <div><b>Plano del local</b><div style={s.muted}>{borrador ? "Arrastra cada PC a su lugar real." : "Arrastra un cliente a otra PC o al panel «State»."}</div></div>
+        <div><b>Plano del local</b><div style={s.muted}>{borrador ? "Arrastra cada PC a su lugar real." : "Arrastra un cliente a otra PC o a State. En celular, mantén presionada la PC."}</div></div>
         {!borrador && <button style={s.btn()} onClick={() => setGrupo(true)}>+ Ingreso múltiple</button>}
         {user.isAdmin && (borrador
           ? <div style={{ display: "flex", gap: 6 }}><button style={s.btn("secondary")} onClick={() => setBorrador(null)}>Cancelar</button><button style={s.btn()} onClick={guardar}>Guardar plano</button></div>
@@ -54,13 +55,11 @@ export default function Cabinas({ data, user, s, showToast }) {
             const [bg, fg, txt] = e ? ["#eef2ff", "#4338ca", e.nombres] : !p.habilitada ? ["#f1f5f9", "#94a3b8", "Inhabilitada"] : tecnico(p) === "Óptimo" ? ["#ecfdf5", "#047857", "Libre"] : ["#fef2f2", "#b91c1c", tecnico(p)];
             const { x, y } = pos(p.id);
             return (
-              <div key={p.id} role="button" tabIndex={0} draggable={!borrador && !!e}
-                onPointerDown={(ev) => { if (borrador) { ev.preventDefault(); arrastre.current = p.id; } }}
-                onDragStart={(ev) => ev.dataTransfer.setData("text/plain", e.id)}
-                onDragOver={(ev) => p.habilitada && ev.preventDefault()}
-                onDrop={(ev) => { ev.preventDefault(); if (p.habilitada && !borrador) mover(data, user, showToast, ev.dataTransfer.getData("text/plain"), p.id); }}
+              <div key={p.id} role="button" tabIndex={0} data-destino={!borrador && p.habilitada ? p.id : undefined}
+                {...(!borrador && e ? arrastrable(`${e.nombres} · ${pcNombre(p.id)}`, (pc) => mover(data, user, showToast, e.id, pc)) : {})}
+                {...(borrador ? { onPointerDown: (ev) => { ev.preventDefault(); arrastre.current = p.id; } } : {})}
                 onClick={() => { if (borrador) return; if (e) setSel(e.id); else if (p.habilitada) setLibre(p.id); }}
-                style={{ position: "absolute", left: `${x}%`, top: `${y}%`, width: "12.8%", height: "13.5%", border: `1px solid ${fg}66`, background: bg, color: fg, borderRadius: 8, padding: 4, textAlign: "center", overflow: "hidden", cursor: borrador ? "move" : "pointer", userSelect: "none", fontSize: 11 }}>
+                style={{ position: "absolute", left: `${x}%`, top: `${y}%`, width: "12.8%", height: "13.5%", border: `1px solid ${fg}66`, background: bg, color: fg, borderRadius: 8, padding: 4, textAlign: "center", overflow: "hidden", cursor: borrador ? "move" : "pointer", ...SIN_SELECCION, fontSize: 11 }}>
                 <b>{pcNombre(p.id)}</b><div style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{txt}</div>{e && <div>{duracion(e, ahora)}</div>}
               </div>
             );

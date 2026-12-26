@@ -126,7 +126,7 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
       <div style={{ ...s.card, overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead><tr style={{ color: "#6b7280", textAlign: "left", background: "#f5f5f5", fontSize: 11, textTransform: "uppercase" }}>
-            {["Cliente", "Fecha", "Hora de ingreso", "Hora de salida", "PC", "Comentario", "Registrado por"].map((h) => <th key={h} style={{ padding: 8 }}>{h}</th>)}
+            {["Cliente", "Acciones", "Fecha", "Hora de ingreso", "Hora de salida", "PC", "Comentario", "Registrado por"].map((h) => <th key={h} style={{ padding: 8 }}>{h}</th>)}
           </tr></thead>
           <tbody>
             {filas.map((e) => {
@@ -135,11 +135,11 @@ export default function RegistrosPanel({ data, user, s, showToast, onNuevo }) {
               return (
                 <tr key={e.id} style={{ borderTop: "1px solid #e5e7eb", verticalAlign: "top" }}>
                   <td style={c}><div style={{ fontWeight: 500 }}>{[e.nombres, e.apellidos].filter(Boolean).join(" ")} {e.n > 1 && <span style={s.tag("#171717", "#fff")}>n.º {e.n} del día</span>}</div><div style={s.muted}>{e.dni ? `${e.tipoDoc} ${e.dni}` : "sin documento"} · {e.apodo || "—"}</div></td>
+                  <td style={{ ...c, whiteSpace: "nowrap" }}>{e.salidaMs ? <span style={s.muted}>Finalizado</span> : <><button style={{ ...s.btn(), padding: "5px 8px", marginRight: 4 }} onClick={() => salida(e)}>Marcar salida</button><button style={{ ...s.btn("secondary"), padding: "5px 8px" }} onClick={() => setMover(e)}>Transición</button></>}</td>
                   <td style={c}>{f.split("-").reverse().join("/")}<div style={s.muted}>{new Date(`${f}T12:00:00`).toLocaleDateString("es-PE", { weekday: "long" })}</div></td>
                   <td style={c}>{t.slice(11)}{(e.ajustes || []).map((x, i) => <div key={i} style={s.muted}>{x}</div>)}</td>
-                  <td style={c}>{e.salidaMs ? <>{horaPe(e.salidaMs)}{limaStamp(e.salidaMs).slice(0, 10) !== f && <div style={s.muted}>{fechaPe(limaStamp(e.salidaMs).slice(0, 10))}</div>}</> : <button style={{ ...s.btn(), padding: "4px 8px" }} onClick={() => salida(e)}>Marcar salida</button>}</td>
+                  <td style={c}>{e.salidaMs ? <>{horaPe(e.salidaMs)}{limaStamp(e.salidaMs).slice(0, 10) !== f && <div style={s.muted}>{fechaPe(limaStamp(e.salidaMs).slice(0, 10))}</div>}</> : <span style={s.muted}>En uso</span>}</td>
                   <td style={c}><div style={s.muted}>{duracion(e, ahora)}</div><span style={s.tag("#f3f4f6")}>{pcNombre(e.pc)}</span>
-                    {!e.salidaMs && <button style={{ ...s.btn("secondary"), display: "block", padding: "3px 8px", marginTop: 4 }} onClick={() => setMover(e)}>Transición</button>}
                     {(e.cambios || []).map((x, i) => <div key={i} style={s.muted}>{x}</div>)}
                   </td>
                   <td style={c}>{e.comentario || <span style={s.muted}>Sin comentario</span>} <button style={{ border: "none", background: "none", cursor: "pointer", textDecoration: "underline", fontSize: 11 }} onClick={() => setEdit(e)}>{e.clienteId === "anonimo" ? "Completar datos" : "Modificar"}</button></td>
